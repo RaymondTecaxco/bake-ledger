@@ -1,0 +1,1461 @@
+<title>Bake Ledger</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: app shell. Left rail on desktop, bottom tab bar on phones; views read like a pastry spec sheet (grams, baker's %, cost per portion). */
+:root{
+  --bg:#F2F3F6; --surface:#FFFFFF; --surface-2:#EBEDF1; --ink:#1B1E27; --muted:#5B6170; --line:#DADDE4;
+  --accent:#AE2449; --accent-ink:#FFFFFF; --accent-soft:#F6E1E8;
+  --good:#2C7A4D; --good-soft:#DFF0E6; --warn:#9A620A; --warn-soft:#FAEDD5; --bad:#B42318; --bad-soft:#FBE3E0;
+  --spend:#6B7282;
+  --f-display:"Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --f-body:"Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --f-mono:"JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --r:10px;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#111319; --surface:#191C24; --surface-2:#222632; --ink:#ECEEF3; --muted:#9BA1AF; --line:#2D3240;
+  --accent:#EA5B80; --accent-ink:#1C0A11; --accent-soft:#3A1B26;
+  --good:#5BC489; --good-soft:#163222; --warn:#E3A640; --warn-soft:#382A11; --bad:#F2766A; --bad-soft:#3C1916;
+  --spend:#8D95A6; color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#111319; --surface:#191C24; --surface-2:#222632; --ink:#ECEEF3; --muted:#9BA1AF; --line:#2D3240;
+  --accent:#EA5B80; --accent-ink:#1C0A11; --accent-soft:#3A1B26;
+  --good:#5BC489; --good-soft:#163222; --warn:#E3A640; --warn-soft:#382A11; --bad:#F2766A; --bad-soft:#3C1916;
+  --spend:#8D95A6; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:14px;line-height:1.5}
+h1,h2,h3{font-family:var(--f-display);margin:0;text-wrap:balance;letter-spacing:-.01em}
+h1{font-size:1.9rem;font-weight:800}
+h2{font-size:1.25rem;font-weight:700}
+h3{font-size:1rem;font-weight:700}
+p{margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--accent)}
+.mono,.num{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)}
+.label{font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.app{display:grid;grid-template-columns:228px minmax(0,1fr);min-height:100%}
+.rail{position:sticky;top:env(safe-area-inset-top,0px);height:calc(100vh - env(safe-area-inset-top,0px));display:flex;flex-direction:column;gap:20px;padding-block:22px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:16px;border-right:1px solid var(--line);background:var(--surface)}
+.brand{display:flex;align-items:center;gap:10px}
+.brand-mark{width:34px;height:34px;border-radius:9px;background:var(--accent);display:grid;place-items:center;flex:none}
+.brand-mark svg{width:20px;height:20px}
+.brand b{font-family:var(--f-display);font-size:1.2rem;font-weight:800;letter-spacing:-.02em}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav a{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:8px;text-decoration:none;color:var(--muted);font-weight:500}
+.nav a svg{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.nav a:hover{background:var(--surface-2);color:var(--ink)}
+.nav a[aria-current="page"]{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.rail-foot{margin-top:auto;display:flex;flex-direction:column;gap:10px}
+.sync{font-size:.78rem;color:var(--muted);display:flex;align-items:center;gap:6px}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--muted);flex:none}
+.dot.ok{background:var(--good)}.dot.warn{background:var(--warn)}.dot.bad{background:var(--bad)}
+
+main{min-width:0;padding-block:28px 60px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1120px;margin:0 auto;display:flex;flex-direction:column;gap:22px}
+.head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px}
+.head p{color:var(--muted);margin-top:4px;max-width:62ch}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--surface);padding:8px 13px;border-radius:8px;cursor:pointer;font-weight:500;white-space:nowrap;text-decoration:none;color:var(--ink)}
+.btn:hover{border-color:var(--muted)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+.btn.primary:hover{filter:brightness(1.07)}
+.btn.ghost{border-color:transparent;background:transparent;color:var(--muted)}
+.btn.ghost:hover{color:var(--ink);background:var(--surface-2)}
+.btn.sm{padding:5px 9px;font-size:.82rem}
+.btn.danger{color:var(--bad)}
+.btn.danger[data-armed]{background:var(--bad);border-color:var(--bad);color:#fff}
+.btn:disabled{opacity:.5;cursor:default}
+
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:18px}
+.panel-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+
+.kpis{display:grid;grid-template-columns:1.4fr repeat(4,minmax(0,1fr));gap:12px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.kpi .v{font-family:var(--f-mono);font-size:1.45rem;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi.hero{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.kpi.hero .label,.kpi.hero .sub{color:color-mix(in srgb,var(--bg) 70%,transparent)}
+.kpi.hero .v{font-size:2.1rem}
+.kpi .sub{font-size:.8rem;color:var(--muted)}
+.minis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.mini{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:10px 14px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface)}
+.mini .num{font-weight:500}
+
+.grid2{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--surface)}
+.seg button{border:0;background:transparent;padding:6px 11px;cursor:pointer;color:var(--muted);font-size:.85rem}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+
+.chart svg{width:100%;height:auto;display:block}
+.chart .grid{stroke:var(--line);stroke-width:1}
+.chart .tick{fill:var(--muted);font:11px var(--f-mono)}
+.chart .bar-rev{fill:var(--accent)}
+.chart .bar-sp{fill:var(--spend);opacity:.55}
+.chart .pl{fill:none;stroke:var(--good);stroke-width:2}
+.chart .pd{fill:var(--good)}
+.legend{display:flex;gap:14px;font-size:.8rem;color:var(--muted);flex-wrap:wrap}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th{font-size:.72rem;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:600;text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+td.r,th.r{text-align:right}
+td .num{white-space:nowrap}
+.chip{display:inline-flex;align-items:center;gap:4px;font-size:.74rem;font-weight:600;padding:2px 8px;border-radius:999px;white-space:nowrap;background:var(--surface-2);color:var(--muted)}
+.chip.good{background:var(--good-soft);color:var(--good)}
+.chip.warn{background:var(--warn-soft);color:var(--warn)}
+.chip.bad{background:var(--bad-soft);color:var(--bad)}
+.chip.acc{background:var(--accent-soft);color:var(--accent)}
+
+.list{display:flex;flex-direction:column}
+.li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.li:last-child{border-bottom:0}
+.li .t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.hbar{height:6px;border-radius:3px;background:var(--surface-2);overflow:hidden;margin-top:5px}
+.hbar>span{display:block;height:100%;background:var(--good);border-radius:3px}
+
+.empty{border:1px dashed var(--line);border-radius:var(--r);padding:28px;text-align:center;color:var(--muted);display:flex;flex-direction:column;gap:10px;align-items:center}
+.empty h3{color:var(--ink)}
+.steps-start{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.start{padding:16px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);display:flex;flex-direction:column;gap:8px}
+.start .n{font-family:var(--f-mono);color:var(--accent);font-weight:500}
+.start.done{opacity:.6}
+.start.done .n::after{content:" done";color:var(--good)}
+
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.search{flex:1 1 240px;min-width:0;position:relative}
+.search input{width:100%;padding:9px 12px 9px 34px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.search svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);width:15px;height:15px;stroke:var(--muted);fill:none;stroke-width:2}
+
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.dish{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:flex;flex-direction:column;gap:12px;cursor:pointer;text-align:left;width:100%}
+.dish:hover{border-color:var(--muted)}
+.dish .top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.dish .meta{font-size:.8rem;color:var(--muted)}
+.dish .figs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;border-top:1px solid var(--line);padding-top:10px}
+.dish .figs div{display:flex;flex-direction:column;gap:2px}
+.dish .figs .num{font-size:.95rem}
+
+.spec{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;align-items:start}
+.spec-head{display:flex;flex-direction:column;gap:10px}
+.tags{display:flex;gap:6px;flex-wrap:wrap}
+.figrow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.fig{border:1px solid var(--line);border-radius:var(--r);padding:12px;background:var(--surface)}
+.fig .num{font-size:1.15rem;display:block;margin-top:2px}
+.method{counter-reset:s;display:flex;flex-direction:column;gap:2px;margin:0;padding:0;list-style:none}
+.method li{display:grid;grid-template-columns:28px 1fr;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);align-items:start}
+.method li:last-child{border-bottom:0}
+.method label{display:contents;cursor:pointer}
+.method input{margin:3px 0 0 4px;accent-color:var(--accent);width:16px;height:16px}
+.method input:checked + span{color:var(--muted);text-decoration:line-through}
+.note{background:var(--surface-2);border-radius:8px;padding:12px;font-size:.9rem;white-space:pre-wrap}
+.warnbox{background:var(--warn-soft);color:var(--warn);border-radius:8px;padding:10px 12px;font-size:.88rem}
+.badbox{background:var(--bad-soft);color:var(--bad);border-radius:8px;padding:10px 12px;font-size:.88rem}
+.okbox{background:var(--good-soft);color:var(--good);border-radius:8px;padding:10px 12px;font-size:.88rem}
+
+.scout-form{display:flex;flex-direction:column;gap:12px}
+.storepick{display:flex;flex-wrap:wrap;gap:8px}
+.storepick label{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:5px 11px;cursor:pointer;background:var(--surface);font-size:.86rem}
+.storepick input{accent-color:var(--accent)}
+.storepick label.off{opacity:.5}
+.res-store{display:flex;flex-direction:column;gap:8px}
+.res-h{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.spin{width:14px;height:14px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:sp 0.8s linear infinite;display:inline-block;vertical-align:-2px}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion: reduce){.spin{animation-duration:3s}}
+.best{outline:2px solid var(--good);outline-offset:-2px;border-radius:8px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line)}
+.tabs button{border:0;background:none;padding:8px 12px;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px;font-weight:500}
+.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+
+dialog{border:1px solid var(--line);border-radius:14px;padding:0;background:var(--surface);color:var(--ink);width:min(680px,calc(100vw - 24px));max-height:calc(100vh - 40px)}
+dialog::backdrop{background:rgba(10,12,18,.45)}
+dialog form{display:flex;flex-direction:column;max-height:calc(100vh - 42px)}
+dialog header{display:flex;justify-content:space-between;align-items:center;padding:16px 18px;border-bottom:1px solid var(--line)}
+dialog .body{padding:18px;overflow:auto;display:flex;flex-direction:column;gap:14px}
+dialog footer{display:flex;justify-content:space-between;gap:10px;padding:14px 18px;border-top:1px solid var(--line);flex-wrap:wrap}
+dialog footer .row{margin-left:auto}
+.f{display:flex;flex-direction:column;gap:5px;min-width:0}
+.f > span{font-size:.8rem;font-weight:600;color:var(--muted)}
+.f input,.f select,.f textarea,.lr input,.lr select{border:1px solid var(--line);background:var(--bg);border-radius:7px;padding:8px 10px;width:100%;min-width:0}
+.f textarea{min-height:110px;resize:vertical}
+.fg{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.qu{display:grid;grid-template-columns:minmax(0,1fr) 90px;gap:6px}
+.check{display:flex;gap:8px;align-items:center;font-size:.9rem}
+.check input{accent-color:var(--accent);width:16px;height:16px}
+.lines{display:flex;flex-direction:column;gap:8px}
+.lr{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) 88px 32px;gap:6px;align-items:center}
+.lr.o{grid-template-columns:minmax(0,2fr) 70px minmax(0,1fr) 32px}
+.x{border:0;background:none;color:var(--muted);cursor:pointer;font-size:1.2rem;line-height:1;padding:4px}
+.x:hover{color:var(--bad)}
+details.helper{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--surface-2)}
+details.helper summary{cursor:pointer;font-weight:600}
+details.helper[open] summary{margin-bottom:10px}
+.err{color:var(--bad);font-size:.88rem}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(24px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:.9rem;z-index:50;max-width:calc(100vw - 32px)}
+.banner{border-radius:var(--r);padding:12px 14px;font-size:.9rem}
+.algrow{display:flex;flex-direction:column;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+.algrow:last-of-type{border-bottom:0}
+.algpick label{font-size:.8rem;padding:4px 10px}
+.algpick label:has(input:checked){border-color:var(--warn);background:var(--warn-soft);color:var(--warn)}
+.sz{border:1px solid var(--line);border-radius:9px;padding:12px;background:var(--surface-2)}
+.lr.w{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr) 32px}
+.shopsteps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.shopstep{display:flex;gap:10px;align-items:flex-start;text-align:left;border:1px solid var(--line);border-radius:9px;padding:10px 12px;background:var(--surface);cursor:pointer;color:var(--ink)}
+.shopstep:hover{border-color:var(--muted)}
+.shopstep > span:last-child{display:flex;flex-direction:column;gap:2px;font-size:.84rem;min-width:0}
+.shopstep .n{font-family:var(--f-mono);width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);font-size:.78rem;flex:none}
+.shopstep.done{opacity:.65}.shopstep.done .n{background:var(--good-soft);color:var(--good)}
+.esbox{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:7px;padding:7px 9px;resize:vertical;min-height:36px}
+
+@media (max-width: 980px){
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .kpi.hero{grid-column:1/-1}
+  .grid2,.spec{grid-template-columns:minmax(0,1fr)}
+  .minis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .shopsteps{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width: 760px){
+  .app{grid-template-columns:minmax(0,1fr)}
+  .rail{position:fixed;left:0;right:0;bottom:0;top:auto;height:auto;flex-direction:row;padding-block:6px calc(6px + env(safe-area-inset-bottom,0px));padding-left:max(6px,env(safe-area-inset-left,0px));padding-right:max(6px,env(safe-area-inset-right,0px));border-right:0;border-top:1px solid var(--line);z-index:20;gap:0}
+  .brand,.rail-foot{display:none}
+  .nav{flex-direction:row;justify-content:space-between;width:100%}
+  .nav a{flex-direction:column;gap:2px;font-size:.66rem;padding:6px 2px;flex:1;text-align:center}
+  main{padding-bottom:calc(90px + env(safe-area-inset-bottom,0px));padding-top:20px}
+  h1{font-size:1.55rem}
+  .steps-start{grid-template-columns:minmax(0,1fr)}
+  .shopsteps{grid-template-columns:minmax(0,1fr)}
+  .lr.w{grid-template-columns:minmax(0,1fr) 84px 84px 28px}
+  .figrow{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .lr{grid-template-columns:minmax(0,1fr) 70px 70px 28px}
+  .lr.o{grid-template-columns:minmax(0,1fr) 54px 74px 28px}
+}
+</style>
+
+<div class="app">
+  <aside class="rail">
+    <div class="brand">
+      <span class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18h18v-6L3 16z"/><path d="M3 16v2M21 12 9 5l-6 11"/><circle cx="17" cy="6" r="1.6" fill="#fff"/></svg></span>
+      <b>Bake Ledger</b>
+    </div>
+    <nav class="nav" id="nav">
+      <a href="#dashboard" data-r="dashboard"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Dashboard</a>
+      <a href="#dishes" data-r="dishes"><svg viewBox="0 0 24 24"><path d="M3 17h18v-5L3 15z"/><path d="M21 12 9 5l-6 10"/></svg>Dishes</a>
+      <a href="#pantry" data-r="pantry"><svg viewBox="0 0 24 24"><path d="M6 3h12l-1 4H7z"/><path d="M7 7v13h10V7"/><path d="M10 12h4"/></svg>Pantry</a>
+      <a href="#orders" data-r="orders"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>Orders</a>
+      <a href="#expenses" data-r="expenses"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/></svg>Expenses</a>
+      <a href="#prices" data-r="prices"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/></svg>Price scout</a>
+      <a href="#shop" data-r="shop"><svg viewBox="0 0 24 24"><path d="M4 9h16l-1-5H5z"/><path d="M5 9v11h14V9"/><path d="M10 20v-6h4v6"/></svg>Storefront</a>
+    </nav>
+    <div class="rail-foot">
+      <button class="btn sm" id="installBtn" data-act="install" hidden>Install as app</button>
+      <div class="sync" id="sync"><span class="dot"></span><span>Connecting…</span></div>
+    </div>
+  </aside>
+  <main><div class="wrap" id="view"></div></main>
+</div>
+
+<dialog id="modal"><form id="modalForm" novalidate>
+  <header><h2 id="modalTitle"></h2><button type="button" class="x" data-act="closeModal" aria-label="Close">×</button></header>
+  <div class="body" id="modalBody"></div>
+  <footer id="modalFoot"></footer>
+</form></dialog>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+"use strict";
+/* ---------- platform ---------- */
+const use = n => (window.claude && window.claude.use) ? window.claude.use(n).catch(() => null) : Promise.resolve(null);
+const BROWSER = "host:claude_browser";
+
+/* ---------- units ---------- */
+const UNITS = {
+  g:{b:"g",f:1,l:"g"}, kg:{b:"g",f:1000,l:"kg"}, oz:{b:"g",f:28.3495,l:"oz"}, lb:{b:"g",f:453.592,l:"lb"},
+  ml:{b:"ml",f:1,l:"ml"}, l:{b:"ml",f:1000,l:"L"}, tsp:{b:"ml",f:4.92892,l:"tsp"}, tbsp:{b:"ml",f:14.7868,l:"tbsp"},
+  cup:{b:"ml",f:236.588,l:"cup"}, floz:{b:"ml",f:29.5735,l:"fl oz"}, pt:{b:"ml",f:473.176,l:"pint"}, qt:{b:"ml",f:946.353,l:"qt"}, gal:{b:"ml",f:3785.41,l:"gal"},
+  each:{b:"each",f:1,l:"each"}, dozen:{b:"each",f:12,l:"dozen"}
+};
+const BASES = {g:"Weight (grams)", ml:"Volume (ml)", each:"Count (each)"};
+const toBase = (q,u) => (Number(q)||0) * (UNITS[u]?.f || 1);
+const fromBase = (q,u) => (Number(q)||0) / (UNITS[u]?.f || 1);
+const baseOf = u => UNITS[u]?.b || "g";
+function unitOptions(sel, onlyBase){
+  const groups = {g:"Weight", ml:"Volume", each:"Count"};
+  return Object.entries(groups).filter(([b]) => !onlyBase || b===onlyBase).map(([b,lab]) =>
+    `<optgroup label="${lab}">` + Object.entries(UNITS).filter(([,u]) => u.b===b).map(([k,u]) => `<option value="${k}"${k===sel?" selected":""}>${u.l}</option>`).join("") + `</optgroup>`).join("");
+}
+const round = (n, d=2) => { const p = Math.pow(10,d); return Math.round((Number(n)||0)*p)/p; };
+function fmtQty(q, u){ const v = fromBase(q,u); const a = Math.abs(v); return (a>=100? round(v,0) : a>=10? round(v,1) : round(v,2)).toLocaleString() + " " + (UNITS[u]?.l||u); }
+function fmtBase(q, b){
+  const v = Number(q)||0, a = Math.abs(v);
+  if (b==="g" && a>=1000) return round(v/1000,2).toLocaleString()+" kg";
+  if (b==="ml" && a>=1000) return round(v/1000,2).toLocaleString()+" L";
+  if (b==="each") return round(v,2).toLocaleString()+" ea";
+  return (a>=100?round(v,0):round(v,1)).toLocaleString()+" "+b;
+}
+function bestUnit(b){ return b==="each" ? "each" : b; }
+
+/* ---------- helpers ---------- */
+const $ = (s, r=document) => r.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money = (n, d=2) => { n = Number(n)||0; return (n<0?"−":"") + "$" + Math.abs(n).toLocaleString(undefined,{minimumFractionDigits:d,maximumFractionDigits:d}); };
+const pct = n => isFinite(n) ? Math.round(n*100) + "%" : "—";
+const today = () => new Date().toLocaleDateString("en-CA");
+const fmtDate = s => { if(!s) return ""; const [y,m,d] = s.split("-").map(Number); return new Date(y,m-1,d).toLocaleDateString(undefined,{month:"short",day:"numeric",year: y!==new Date().getFullYear() ? "numeric" : undefined}); };
+const safeUrl = u => /^https:\/\//i.test(String(u||"")) ? String(u) : "";
+function toast(msg){ const t=$("#toast"); t.textContent=msg; t.hidden=false; clearTimeout(toast._t); toast._t=setTimeout(()=>t.hidden=true, Math.max(3200, String(msg).length*70)); }
+function errText(e){
+  const c = e && e.code;
+  if (c==="quota_exceeded") return "Storage is full. Delete old searches or orders to make room.";
+  if (c==="invalid_argument") return "That couldn't be saved. Only the app's owner can change data.";
+  if (c==="unavailable" || c==="resource_exhausted") return "Couldn't reach storage just now. Try again in a moment.";
+  return (e && e.message) || "Something went wrong.";
+}
+
+/* ---------- state ---------- */
+const COLS = ["ingredients","dishes","orders","expenses","stores","searches","settings"];
+const S = { ingredients:[], dishes:[], orders:[], expenses:[], stores:[], searches:[], settings:[], db:null, dbState:"loading",
+  ui:{ period:"month", dishQ:"", dishCat:"", openDish:null, scale:1, pantryQ:"", scoutTab:"search", scoutQ:"", scoutRun:null, scoutView:null, orderQ:"", shopTab:"menu", esDraft:{}, syncing:false, translating:false } };
+const ingById = id => S.ingredients.find(i => i.id===id);
+const ingByName = n => S.ingredients.find(i => i.name.trim().toLowerCase() === String(n||"").trim().toLowerCase());
+const dishById = id => S.dishes.find(d => d.id===id);
+const byName = (a,b) => String(a.name||"").localeCompare(String(b.name||""));
+
+async function boot(){
+  const db = await use("db");
+  if (!db){ S.dbState="none"; render(); return; }
+  S.db = db;
+  const confirmed = new Set();
+  const timer = setTimeout(() => { if (S.dbState==="loading"){ S.dbState="slow"; render(); } }, 10000);
+  for (const c of COLS){
+    let q = db.collection(c);
+    if (c==="searches") q = q.orderBy("at","desc").limit(30);
+    q.onSnapshot(snap => {
+      S[c] = snap.docs.map(d => ({ id:d.id, ...d.data() }));
+      if (!snap.metadata.fromCache){ confirmed.add(c); if (confirmed.size===COLS.length){ clearTimeout(timer); S.dbState="ready"; } }
+      scheduleRender();
+    }, err => { clearTimeout(timer); S.dbState="error"; S.dbErr=err.code; scheduleRender(); });
+  }
+}
+let rq=0; function scheduleRender(){ if(rq) return; rq=requestAnimationFrame(()=>{ rq=0; render(); }); }
+
+async function put(col, id, data){ if(!S.db) throw new Error("Saving needs Claude storage. Open this app signed in to Claude."); if (id){ await S.db.collection(col).doc(id).set(data); return id; } const ref = await S.db.collection(col).add(data); return ref.id; }
+async function patch(col, id, data){ if(!S.db) throw new Error("Not connected to storage."); await S.db.collection(col).doc(id).update(data); }
+async function del(col, id){ if(!S.db) throw new Error("Not connected to storage."); await S.db.collection(col).doc(id).delete(); }
+
+/* ---------- costing ---------- */
+function costPerBase(ing){ if(!ing) return null; const q = toBase(ing.packQty, ing.packUnit); return (Number(ing.packPrice)>0 && q>0) ? Number(ing.packPrice)/q : null; }
+function costLabel(ing){
+  const c = costPerBase(ing); if (c==null) return "—";
+  if (ing.base==="each") return money(c) + " ea";
+  if (ing.base==="ml") return money(c*100) + "/100 ml";
+  return money(c*100) + "/100 g";
+}
+function dishCost(d){
+  let total = Number(d.extraCost)||0; const missing=[]; const parts=[];
+  for (const l of d.lines||[]){ const ing = ingById(l.ing); const c = costPerBase(ing); const v = c==null ? null : c*l.qty; if (v==null) missing.push(ing?ing.name:"(deleted item)"); else total += v; parts.push({l, ing, v}); }
+  const portions = Math.max(1, Number(d.portions)||1);
+  return { total, missing, parts, perPortion: total/portions, portions };
+}
+function dishMargin(d){ const c = dishCost(d); const p = Number(d.price)||0; return { ...c, price:p, profit:p - c.perPortion, margin: p>0 ? (p - c.perPortion)/p : NaN }; }
+function canMake(d){
+  let min = Infinity; const short=[];
+  for (const l of d.lines||[]){ const ing = ingById(l.ing); if(!ing || !(l.qty>0)) continue; const have = Number(ing.onHand)||0; min = Math.min(min, have/l.qty); if (have < l.qty) short.push({ name:ing.name, need:l.qty-have, base:ing.base }); }
+  return { batches: min===Infinity ? 0 : Math.floor(min+1e-9), short };
+}
+function marginChip(m){ if(!isFinite(m)) return `<span class="chip">no price</span>`; const cls = m>=0.6?"good":m>=0.4?"warn":"bad"; return `<span class="chip ${cls}">${pct(m)} margin</span>`; }
+const isLow = i => { const oh = Number(i.onHand)||0, lo = Number(i.lowAt)||0; return lo>0 ? oh<=lo : false; };
+
+/* ---------- periods ---------- */
+function inPeriod(ds, p){
+  if (!ds) return false; if (p==="all") return true;
+  const t = today();
+  if (p==="month") return ds.slice(0,7)===t.slice(0,7);
+  if (p==="year") return ds.slice(0,4)===t.slice(0,4);
+  if (p==="30d"){ const d = new Date(); d.setDate(d.getDate()-29); return ds >= d.toLocaleDateString("en-CA"); }
+  return true;
+}
+const PERIODS = [["30d","30 days"],["month","This month"],["year","This year"],["all","All time"]];
+
+/* ---------- render ---------- */
+const ROUTES = ["dashboard","dishes","pantry","orders","expenses","prices","shop"];
+function route(){ const h = location.hash.slice(1); return ROUTES.includes(h) ? h : "dashboard"; }
+function render(){
+  const r = route();
+  document.querySelectorAll("#nav a").forEach(a => { if (a.dataset.r===r) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current"); });
+  renderSync();
+  const ae = document.activeElement; const keep = ae && ae.id && $("#view").contains(ae) ? { id:ae.id, v:ae.value, s:ae.selectionStart, e:ae.selectionEnd } : null;
+  $("#view").innerHTML = banner() + VIEWS[r]();
+  if (keep){ const el = document.getElementById(keep.id); if (el){ el.focus(); if ("value" in el && el.value!==keep.v && el.tagName!=="SELECT") el.value = keep.v; try{ el.setSelectionRange(keep.s, keep.e); }catch(_){} } }
+}
+function renderSync(){
+  const m = { loading:["", "Loading your data…"], slow:["warn","Storage is slow to answer; showing what's cached"], ready:["ok","Saved to your Claude account"], none:["bad","Not connected: changes won't be saved"], error:["bad","Storage error: reload to reconnect"] }[S.dbState];
+  $("#sync").innerHTML = `<span class="dot ${m[0]}"></span><span>${m[1]}</span>`;
+}
+function banner(){
+  if (S.dbState==="none") return `<div class="banner badbox">Bake Ledger saves to your Claude account, and that isn't available here. Open it from claude.ai or the Claude desktop app while signed in.</div>`;
+  if (S.dbState==="error") return `<div class="banner badbox">Lost the connection to your saved data. Reload the page to reconnect.</div>`;
+  if (S.dbState==="slow") return `<div class="banner warnbox">Your data hasn't loaded yet. What you see may be out of date.</div>`;
+  return "";
+}
+
+/* ---------- dashboard ---------- */
+function statsFor(p){
+  const orders = S.orders.filter(o => inPeriod(o.date, p));
+  const exps = S.expenses.filter(e => inPeriod(e.date, p));
+  const revenue = orders.reduce((s,o)=>s+(Number(o.total)||0),0);
+  const cogs = orders.reduce((s,o)=>s+(Number(o.cost)||0),0);
+  const spent = exps.reduce((s,e)=>s+(Number(e.amount)||0),0);
+  const owed = S.orders.filter(o=>!o.paid).reduce((s,o)=>s+(Number(o.total)||0),0);
+  return { orders, exps, revenue, cogs, profit: revenue-cogs, spent, net: revenue-spent, owed };
+}
+function vDashboard(){
+  const p = S.ui.period, st = statsFor(p);
+  const pantryValue = S.ingredients.reduce((s,i)=>{ const c=costPerBase(i); return s + (c? c*Math.max(0,Number(i.onHand)||0) : 0); },0);
+  const started = S.ingredients.length>0 && S.dishes.length>0 && S.orders.length>0;
+  const seg = `<div class="seg" role="group" aria-label="Period">${PERIODS.map(([k,l])=>`<button type="button" data-act="period" data-v="${k}" aria-pressed="${k===p}">${l}</button>`).join("")}</div>`;
+  const start = started ? "" : `<section class="steps-start">
+      <div class="start ${S.ingredients.length?"done":""}"><span class="n">Step 1</span><h3>Stock the pantry</h3><p class="muted">Add what you have on hand and what each pack cost. Weights are kept in grams.</p><div><a class="btn sm" href="#pantry">Go to pantry</a></div></div>
+      <div class="start ${S.dishes.length?"done":""}"><span class="n">Step 2</span><h3>Spec a dish</h3><p class="muted">Pan size, portions, ingredient weights and the method. Cost per portion is worked out for you.</p><div><a class="btn sm" href="#dishes">Go to dishes</a></div></div>
+      <div class="start ${S.orders.length?"done":""}"><span class="n">Step 3</span><h3>Log a sale</h3><p class="muted">Each order records revenue and its ingredient cost, and can take the ingredients out of the pantry.</p><div><a class="btn sm" href="#orders">Go to orders</a></div></div>
+    </section>`;
+  const margin = st.revenue>0 ? st.profit/st.revenue : NaN;
+  const kpis = `<section class="kpis">
+    <div class="kpi hero"><span class="label">Profit on sales</span><span class="v">${money(st.profit)}</span><span class="sub">${isFinite(margin)?pct(margin)+" margin · ":""}revenue minus ingredient & packaging cost</span></div>
+    <div class="kpi"><span class="label">Sales</span><span class="v">${money(st.revenue)}</span><span class="sub">${st.orders.length} order${st.orders.length===1?"":"s"}</span></div>
+    <div class="kpi"><span class="label">Cost of goods</span><span class="v">${money(st.cogs)}</span><span class="sub">ingredients used in what you sold</span></div>
+    <div class="kpi"><span class="label">Cash spent</span><span class="v">${money(st.spent)}</span><span class="sub">groceries, packaging, gear</span></div>
+    <div class="kpi"><span class="label">Net cash</span><span class="v" style="color:${st.net<0?"var(--bad)":"inherit"}">${money(st.net)}</span><span class="sub">sales minus cash spent</span></div>
+  </section>
+  <section class="minis">
+    <div class="mini"><span class="label">Avg order</span><span class="num">${money(st.orders.length? st.revenue/st.orders.length : 0)}</span></div>
+    <div class="mini"><span class="label">Unpaid</span><span class="num" style="color:${st.owed>0?"var(--warn)":"inherit"}">${money(st.owed)}</span></div>
+    <div class="mini"><span class="label">Pantry value</span><span class="num">${money(pantryValue)}</span></div>
+    <div class="mini"><span class="label">Menu items</span><span class="num">${S.dishes.length}</span></div>
+  </section>`;
+  // top dishes
+  const agg = {};
+  for (const o of st.orders) for (const l of o.lines||[]){ const k=l.dish||l.name; const a = agg[k] || (agg[k]={name:l.name, units:0, rev:0, profit:0}); a.units+=Number(l.qty)||0; a.rev+=(Number(l.qty)||0)*(Number(l.price)||0); a.profit+=(Number(l.qty)||0)*((Number(l.price)||0)-(Number(l.unitCost)||0)); }
+  const top = Object.values(agg).sort((a,b)=>b.profit-a.profit).slice(0,6);
+  const maxP = Math.max(1, ...top.map(t=>Math.max(0,t.profit)));
+  const topHtml = top.length ? `<div class="list">${top.map(t=>`<div class="li" style="display:block"><div class="row" style="justify-content:space-between"><span class="t">${esc(t.name)}</span><span class="num">${money(t.profit)}</span></div><div class="muted" style="font-size:.78rem">${round(t.units,2)} sold · ${money(t.rev)} sales</div><div class="hbar"><span style="width:${Math.max(2,Math.max(0,t.profit)/maxP*100)}%"></span></div></div>`).join("")}</div>` : `<p class="muted">Profit by dish shows here once you log orders.</p>`;
+  const low = S.ingredients.filter(isLow).sort(byName);
+  const lowHtml = low.length ? `<div class="list">${low.slice(0,8).map(i=>`<div class="li"><span class="t">${esc(i.name)}</span><span class="row" style="gap:8px"><span class="num muted">${fmtBase(i.onHand,i.base)}</span><button class="btn sm" data-act="restock" data-id="${esc(i.id)}">Restock</button></span></div>`).join("")}</div>` : `<p class="muted">${S.ingredients.length? "Nothing is below its alert level." : "Set an alert level on pantry items to see them here when they run low."}</p>`;
+  const recent = [...S.orders].sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,5);
+  const recentHtml = recent.length ? `<div class="list">${recent.map(o=>`<div class="li"><span class="t">${esc(o.customer||"Walk-up")}<span class="muted"> · ${fmtDate(o.date)}</span></span><span class="row" style="gap:8px">${o.paid?"":`<span class="chip warn">unpaid</span>`}<span class="num">${money(o.total)}</span></span></div>`).join("")}</div>` : `<p class="muted">No orders yet.</p>`;
+  return `<div class="head"><div><h1>Dashboard</h1><p>Sales, cost and profit for your bakes.</p></div>${seg}</div>
+    ${start}${kpis}
+    <section class="grid2">
+      <div class="panel"><div class="panel-h"><h2>Sales vs. spending</h2><div class="legend"><span><i style="background:var(--accent)"></i>Sales</span><span><i style="background:var(--spend);opacity:.55"></i>Cash spent</span><span><i style="background:var(--good)"></i>Profit on sales</span></div></div><div class="chart">${chart()}</div></div>
+      <div class="panel"><div class="panel-h"><h2>Most profitable dishes</h2><span class="muted" style="font-size:.8rem">${PERIODS.find(x=>x[0]===p)[1]}</span></div>${topHtml}</div>
+    </section>
+    <section class="grid2">
+      <div class="panel"><div class="panel-h"><h2>Recent orders</h2><a class="btn sm ghost" href="#orders">All orders</a></div>${recentHtml}</div>
+      <div class="panel"><div class="panel-h"><h2>Running low</h2><a class="btn sm ghost" href="#pantry">Pantry</a></div>${lowHtml}</div>
+    </section>`;
+}
+function niceMax(v){ if (v<=0) return 100; const e = Math.pow(10, Math.floor(Math.log10(v))); const n = v/e; return (n<=1?1:n<=2?2:n<=2.5?2.5:n<=5?5:10)*e; }
+function chart(){
+  const months=[]; const d=new Date(); d.setDate(1);
+  for (let i=5;i>=0;i--){ const x = new Date(d.getFullYear(), d.getMonth()-i, 1); months.push({ k:x.toLocaleDateString("en-CA").slice(0,7), l:x.toLocaleDateString(undefined,{month:"short"}) }); }
+  for (const m of months){ m.rev=0; m.sp=0; m.pr=0; }
+  for (const o of S.orders){ const m = months.find(m=>m.k===String(o.date).slice(0,7)); if(m){ m.rev+=Number(o.total)||0; m.pr+=(Number(o.total)||0)-(Number(o.cost)||0); } }
+  for (const e of S.expenses){ const m = months.find(m=>m.k===String(e.date).slice(0,7)); if(m) m.sp+=Number(e.amount)||0; }
+  const W=640,H=240,L=54,R=10,T=12,B=28, iw=W-L-R, ih=H-T-B;
+  const max = niceMax(Math.max(...months.map(m=>Math.max(m.rev,m.sp,m.pr))));
+  const y = v => T + ih - (Math.max(0,v)/max)*ih;
+  const gw = iw/months.length, bw = Math.min(26, gw*0.3);
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Monthly sales and spending, last six months">`;
+  for (const f of [0,0.5,1]){ const v=max*f, yy=y(v); s += `<line class="grid" x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}"/><text class="tick" x="${L-8}" y="${yy+4}" text-anchor="end">${money(v,0)}</text>`; }
+  const pts=[];
+  months.forEach((m,i)=>{ const cx = L + gw*i + gw/2;
+    s += `<rect class="bar-rev" x="${cx-bw-2}" y="${y(m.rev)}" width="${bw}" height="${Math.max(0,T+ih-y(m.rev))}" rx="3"><title>Sales ${money(m.rev)}</title></rect>`;
+    s += `<rect class="bar-sp" x="${cx+2}" y="${y(m.sp)}" width="${bw}" height="${Math.max(0,T+ih-y(m.sp))}" rx="3"><title>Spent ${money(m.sp)}</title></rect>`;
+    s += `<text class="tick" x="${cx}" y="${H-8}" text-anchor="middle">${esc(m.l)}</text>`; pts.push([cx, y(m.pr), m.pr]); });
+  s += `<polyline class="pl" points="${pts.map(p=>p[0]+","+p[1]).join(" ")}"/>`;
+  pts.forEach((p,i)=>{ s += `<circle class="pd" cx="${p[0]}" cy="${p[1]}" r="${i===pts.length-1?4.5:3}"><title>Profit ${money(p[2])}</title></circle>`; });
+  return s + `</svg>`;
+}
+
+/* ---------- dishes ---------- */
+function vDishes(){
+  if (S.ui.openDish && dishById(S.ui.openDish)) return vDishSpec(dishById(S.ui.openDish));
+  const cats = [...new Set(S.dishes.map(d=>d.category).filter(Boolean))].sort();
+  const q = S.ui.dishQ.trim().toLowerCase();
+  const list = S.dishes.filter(d => (!q || (d.name+" "+(d.category||"")+" "+(d.pan||"")).toLowerCase().includes(q)) && (!S.ui.dishCat || d.category===S.ui.dishCat)).sort(byName);
+  const head = `<div class="head"><div><h1>Dishes</h1><p>Your menu. Each dish keeps its pan, portions, ingredient weights, method and cost per portion.</p></div><button class="btn primary" data-act="newDish">New dish</button></div>`;
+  if (!S.dishes.length) return head + `<div class="empty"><h3>No dishes yet</h3><p>Add your first menu item, like a 9×13 in tiramisu cut into 12 slices. You can paste a recipe and Claude will fill in the weights and steps.</p><button class="btn primary" data-act="newDish">New dish</button></div>`;
+  const tb = `<div class="toolbar"><label class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/></svg><input id="dishQ" data-model="dishQ" placeholder="Search dishes" value="${esc(S.ui.dishQ)}" aria-label="Search dishes"></label>
+    ${cats.length?`<div class="seg" role="group" aria-label="Category"><button type="button" data-act="dishCat" data-v="" aria-pressed="${!S.ui.dishCat}">All</button>${cats.map(c=>`<button type="button" data-act="dishCat" data-v="${esc(c)}" aria-pressed="${S.ui.dishCat===c}">${esc(c)}</button>`).join("")}</div>`:""}</div>`;
+  const cards = list.map(d => { const m = dishMargin(d); const cm = canMake(d);
+    return `<button class="dish" data-act="openDish" data-id="${esc(d.id)}">
+      <div class="top"><div><h3>${esc(d.name)}</h3><div class="meta">${esc([d.pan, d.portions? d.portions+" "+(d.portionLabel||"portions") : ""].filter(Boolean).join(" · "))}</div></div>${marginChip(m.margin)}</div>
+      <div class="figs"><div><span class="label">Cost</span><span class="num">${money(m.perPortion)}</span></div><div><span class="label">Price</span><span class="num">${m.price?money(m.price):"—"}</span></div><div><span class="label">Can make</span><span class="num" style="color:${cm.batches?"inherit":"var(--muted)"}">${cm.batches}×</span></div></div>
+      ${m.missing.length?`<span class="chip warn">${m.missing.length} unpriced ingredient${m.missing.length>1?"s":""}</span>`:""}
+    </button>`; }).join("");
+  return head + tb + (list.length ? `<div class="cards">${cards}</div>` : `<p class="muted">No dishes match “${esc(S.ui.dishQ)}”.</p>`);
+}
+function vDishSpec(d){
+  const m = dishMargin(d), cm = canMake(d), k = S.ui.scale;
+  const grams = (m.parts||[]).filter(p=>p.ing && p.ing.base!=="each");
+  const flour = grams.filter(p=>/flour/i.test(p.ing.name) && p.ing.base==="g").reduce((s,p)=>s+p.l.qty,0);
+  const batchW = grams.reduce((s,p)=>s+p.l.qty,0);
+  const pctBase = flour>0 ? flour : batchW;
+  const rows = m.parts.map(p => { const unit = p.l.unit && UNITS[p.l.unit] ? p.l.unit : (p.ing ? bestUnit(p.ing.base) : "g");
+    const bp = p.ing && p.ing.base!=="each" && pctBase>0 ? round(p.l.qty/pctBase*100,1)+"%" : "";
+    return `<tr><td>${p.ing?esc(p.ing.name):`<span class="muted">Deleted item</span>`}</td><td class="r num">${fmtQty(p.l.qty*k, unit)}${unit!=="g" && p.ing && p.ing.base==="g" ? `<div class="muted" style="font-size:.75rem">${fmtBase(p.l.qty*k,"g")}</div>`:""}</td><td class="r num muted">${bp}</td><td class="r num">${p.v==null?`<span class="chip warn">no price</span>`:money(p.v*k)}</td></tr>`; }).join("");
+  const steps = (d.steps||[]).filter(Boolean);
+  const times = [d.prepMin?`Prep ${d.prepMin} min`:"", d.bakeMin?`Bake ${d.bakeMin} min`:"", d.chillHrs?`Chill ${d.chillHrs} h`:"", d.ovenF?`${d.ovenF}°F`:""].filter(Boolean);
+  const scales = [0.5,1,1.5,2,3].map(v=>`<button type="button" data-act="scale" data-v="${v}" aria-pressed="${v===k}">×${v}</button>`).join("");
+  return `<div class="row"><button class="btn ghost sm" data-act="closeDish">← All dishes</button></div>
+  <div class="head"><div class="spec-head"><h1>${esc(d.name)}</h1><div class="tags">${d.category?`<span class="chip acc">${esc(d.category)}</span>`:""}${d.pan?`<span class="chip">${esc(d.pan)}</span>`:""}<span class="chip">${m.portions} ${esc(d.portionLabel||"portions")}</span>${times.map(t=>`<span class="chip">${esc(t)}</span>`).join("")}</div></div>
+  <div class="row"><button class="btn" data-act="sellDish" data-id="${esc(d.id)}">Log a sale</button><button class="btn" data-act="editDish" data-id="${esc(d.id)}">Edit</button></div></div>
+  <section class="figrow">
+    <div class="fig"><span class="label">Batch cost</span><span class="num">${money(m.total)}</span></div>
+    <div class="fig"><span class="label">Cost / ${esc(d.portionLabel||"portion")}</span><span class="num">${money(m.perPortion)}</span></div>
+    <div class="fig"><span class="label">Price / ${esc(d.portionLabel||"portion")}</span><span class="num">${m.price?money(m.price):"—"}</span></div>
+    <div class="fig"><span class="label">Profit / ${esc(d.portionLabel||"portion")}</span><span class="num" style="color:${m.profit<0?"var(--bad)":"var(--good)"}">${m.price?money(m.profit):"—"}</span>${m.price?`<span class="muted" style="font-size:.78rem">${pct(m.margin)} margin · ${money(m.profit*m.portions)} per batch</span>`:""}</div>
+  </section>
+  ${m.missing.length?`<div class="warnbox">No price yet for ${esc(m.missing.join(", "))}. Costs leave these out until you add a pack price in the pantry or the price scout.</div>`:""}
+  <section class="spec">
+    <div class="panel"><div class="panel-h"><h2>Ingredients</h2><div class="seg" role="group" aria-label="Scale batch">${scales}</div></div>
+      ${rows?`<div class="tbl-wrap"><table><thead><tr><th>Ingredient</th><th class="r">Amount</th><th class="r" title="${flour>0?"Baker's percentage: share of total flour weight":"Share of total batch weight"}">${flour>0?"Baker's %":"% batch"}</th><th class="r">Cost</th></tr></thead><tbody>${rows}
+      ${Number(d.extraCost)?`<tr><td class="muted">Packaging & extras</td><td></td><td></td><td class="r num">${money(Number(d.extraCost)*k)}</td></tr>`:""}
+      <tr><td><b>Total${k!==1?` (×${k})`:""}</b></td><td class="r num muted">${batchW?fmtBase(batchW*k,"g"):""}</td><td></td><td class="r num"><b>${money(m.total*k)}</b></td></tr></tbody></table></div>`:`<p class="muted">No ingredients yet.</p>`}
+    </div>
+    <div style="display:flex;flex-direction:column;gap:16px">
+      <div class="panel"><div class="panel-h"><h2>From your pantry</h2></div>
+        ${!(d.lines||[]).length?`<p class="muted">Add ingredients to check stock.</p>`: cm.short.length ? `<div class="badbox">Short for one batch:<br>${cm.short.map(s=>`${esc(s.name)}: need ${fmtBase(s.need,s.base)} more`).join("<br>")}</div>` : `<div class="okbox">Enough on hand for ${cm.batches} batch${cm.batches===1?"":"es"}.</div>`}
+      </div>
+      ${(()=>{ const a = dishAllergens(d), l = d.listing; return `<div class="panel"><div class="panel-h"><h2>Allergens & menu</h2><button class="btn sm" data-act="editListing" data-id="${esc(d.id)}">${l?"Edit listing":"List on order page"}</button></div>
+        ${a.list.length?`<div class="tags">${algChips(a.list)}</div>`:`<p class="muted">None found in the ingredients.</p>`}
+        ${a.unchecked.length?`<div class="warnbox" style="margin-top:10px">Not checked yet: ${esc(a.unchecked.join(", "))}. <button class="btn sm" data-act="reviewAlg">Check allergens</button></div>`:""}
+        ${l && l.mayContain?`<p class="muted" style="margin-top:8px;font-size:.86rem">May contain: ${esc(l.mayContain)}</p>`:""}
+        <p class="muted" style="margin-top:10px;font-size:.86rem">${l && l.onMenu ? `On the order page in ${(l.sizes||[]).length} size${(l.sizes||[]).length===1?"":"s"}: ${esc((l.sizes||[]).map(s=>s.label+" "+money(s.price)).join(", "))}` : "Not on the order page."}</p></div>`; })()}
+      ${d.notes?`<div class="panel"><div class="panel-h"><h2>Notes</h2></div><div class="note">${esc(d.notes)}</div></div>`:""}
+    </div>
+  </section>
+  <section class="panel"><div class="panel-h"><h2>Method</h2><span class="muted" style="font-size:.8rem">Tick steps as you go. Ticks reset when you leave.</span></div>
+    ${steps.length?`<ol class="method">${steps.map((s,i)=>`<li><label><input type="checkbox" id="step${i}"><span>${esc(s)}</span></label></li>`).join("")}</ol>`:`<p class="muted">No method written yet. Edit the dish to add steps.</p>`}
+  </section>`;
+}
+
+/* ---------- pantry ---------- */
+function vPantry(){
+  const head = `<div class="head"><div><h1>Pantry</h1><p>What you have on hand, and what it costs. Pack price ÷ pack size sets the cost used in every dish.</p></div><div class="row">${S.ingredients.length?`<button class="btn" data-act="reviewAlg">Check allergens${S.ingredients.some(i=>!i.allergensSet)?` <span class="chip warn">${S.ingredients.filter(i=>!i.allergensSet).length}</span>`:""}</button>`:""}<button class="btn primary" data-act="newIng">Add item</button></div></div>`;
+  if (!S.ingredients.length) return head + `<div class="empty"><h3>Your pantry is empty</h3><p>Add flour, sugar, mascarpone, ladyfingers and the rest. Enter what you have and the pack you buy, like a 5 lb bag for $4.29.</p><button class="btn primary" data-act="newIng">Add item</button></div>`;
+  const q = S.ui.pantryQ.trim().toLowerCase();
+  const list = S.ingredients.filter(i=>!q || i.name.toLowerCase().includes(q)).sort(byName);
+  const used = id => S.dishes.filter(d=>(d.lines||[]).some(l=>l.ing===id)).length;
+  return head + `<div class="toolbar"><label class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/></svg><input id="pantryQ" data-model="pantryQ" placeholder="Search pantry" value="${esc(S.ui.pantryQ)}" aria-label="Search pantry"></label><span class="muted">${S.ingredients.filter(isLow).length} running low</span></div>
+  <div class="panel" style="padding:6px 8px"><div class="tbl-wrap"><table><thead><tr><th>Item</th><th class="r">On hand</th><th>Pack</th><th class="r">Unit cost</th><th>Store</th><th></th></tr></thead><tbody>
+  ${list.map(i=>`<tr><td><b>${esc(i.name)}</b>${isLow(i)?` <span class="chip warn">low</span>`:""}${(Number(i.onHand)||0)<=0?` <span class="chip bad">out</span>`:""}<div class="muted" style="font-size:.76rem">${used(i.id)?`in ${used(i.id)} dish${used(i.id)>1?"es":""}`:"not in a dish"}</div>${i.allergensSet ? (ingAllergens(i).length?`<div class="tags" style="margin-top:4px">${algChips(ingAllergens(i))}</div>`:"") : `<div style="margin-top:4px"><span class="chip">allergens not checked</span></div>`}</td>
+    <td class="r num">${fmtBase(i.onHand,i.base)}</td>
+    <td class="num">${i.packQty?`${round(i.packQty,2)} ${esc(UNITS[i.packUnit]?.l||"")} @ ${money(i.packPrice)}`:`<span class="muted">—</span>`}</td>
+    <td class="r num">${costLabel(i)}</td>
+    <td>${esc(i.store||"")}${i.priceNote?`<div class="muted" style="font-size:.74rem;max-width:22ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(i.priceNote)}">${esc(i.priceNote)}</div>`:""}</td>
+    <td class="r" style="white-space:nowrap"><button class="btn sm" data-act="restock" data-id="${esc(i.id)}">Restock</button> <button class="btn sm ghost" data-act="scoutFor" data-name="${esc(i.name)}">Prices</button> <button class="btn sm ghost" data-act="editIng" data-id="${esc(i.id)}">Edit</button></td></tr>`).join("")}
+  </tbody></table></div></div>`;
+}
+
+/* ---------- orders ---------- */
+function vOrders(){
+  const head = `<div class="head"><div><h1>Orders</h1><p>Each sale with what was in it. Ingredient cost is locked in when you log the order.</p></div><button class="btn primary" data-act="newOrder" ${S.dishes.length?"":"disabled"}>New order</button></div>`;
+  if (!S.orders.length) return head + `<div class="empty"><h3>No orders yet</h3><p>${S.dishes.length?"Log a sale: who it's for, which dishes, and what they paid.":"Add a dish first, then log sales against it."}</p>${S.dishes.length?`<button class="btn primary" data-act="newOrder">New order</button>`:`<a class="btn" href="#dishes">Go to dishes</a>`}</div>`;
+  const q = S.ui.orderQ.trim().toLowerCase();
+  const list = [...S.orders].filter(o=>!q || (String(o.customer||"")+" "+(o.lines||[]).map(l=>l.name).join(" ")).toLowerCase().includes(q)).sort((a,b)=>String(b.date).localeCompare(String(a.date)) || (b.createdAt||0)-(a.createdAt||0));
+  return head + `<div class="toolbar"><label class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/></svg><input id="orderQ" data-model="orderQ" placeholder="Search by customer or dish" value="${esc(S.ui.orderQ)}" aria-label="Search orders"></label></div>
+  <div class="panel" style="padding:6px 8px"><div class="tbl-wrap"><table><thead><tr><th>Date</th><th>Customer</th><th>Items</th><th class="r">Total</th><th class="r">Profit</th><th>Payment</th><th></th></tr></thead><tbody>
+  ${list.map(o=>`<tr><td class="num" style="white-space:nowrap">${fmtDate(o.date)}</td><td>${esc(o.customer||"Walk-up")}${o.source==="web"?` <span class="chip acc">${esc(o.webId||"web")}</span><div class="muted" style="font-size:.76rem">${o.fulfillment&&o.fulfillment.method==="delivery"?"Delivery":"Pickup"}${o.fulfillment&&o.fulfillment.time?" · "+fmt12(o.fulfillment.time):""}${o.fulfillment&&o.fulfillment.spot?" · "+esc(o.fulfillment.spot):""}</div>`:""}</td><td>${(o.lines||[]).map(l=>`${round(l.qty,2)}× ${esc(l.name)}`).join(", ")}</td>
+    <td class="r num">${money(o.total)}</td><td class="r num" style="color:${(o.total-o.cost)<0?"var(--bad)":"inherit"}">${money((o.total||0)-(o.cost||0))}</td>
+    <td style="white-space:nowrap"><button class="chip ${o.paid?"good":"warn"}" style="border:0;cursor:pointer" data-act="togglePaid" data-id="${esc(o.id)}" title="Click to mark ${o.paid?"unpaid":"paid"}">${o.paid?"Paid":"Unpaid"}</button> <span class="muted">${esc(o.payment||"")}</span></td>
+    <td class="r"><button class="btn sm ghost" data-act="editOrder" data-id="${esc(o.id)}">Details</button></td></tr>`).join("")}
+  </tbody></table></div></div>`;
+}
+
+/* ---------- expenses ---------- */
+const EXP_CATS = ["Ingredients","Packaging","Equipment","Market & booth fees","Delivery","Other"];
+function vExpenses(){
+  const head = `<div class="head"><div><h1>Expenses</h1><p>Money out. Restocking from the pantry logs the grocery cost here for you.</p></div><button class="btn primary" data-act="newExp">Add expense</button></div>`;
+  if (!S.expenses.length) return head + `<div class="empty"><h3>No expenses yet</h3><p>Log grocery runs, boxes and labels, pans, and market fees.</p><button class="btn primary" data-act="newExp">Add expense</button></div>`;
+  const list = [...S.expenses].sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  const st = statsFor(S.ui.period);
+  const byCat = {}; for (const e of st.exps) byCat[e.category||"Other"] = (byCat[e.category||"Other"]||0) + (Number(e.amount)||0);
+  const maxC = Math.max(1,...Object.values(byCat));
+  const seg = `<div class="seg" role="group" aria-label="Period">${PERIODS.map(([k,l])=>`<button type="button" data-act="period" data-v="${k}" aria-pressed="${k===S.ui.period}">${l}</button>`).join("")}</div>`;
+  return head + `<section class="grid2"><div class="panel" style="padding:6px 8px"><div class="tbl-wrap"><table><thead><tr><th>Date</th><th>Category</th><th>Where</th><th>Note</th><th class="r">Amount</th><th></th></tr></thead><tbody>
+    ${list.map(e=>`<tr><td class="num" style="white-space:nowrap">${fmtDate(e.date)}</td><td><span class="chip">${esc(e.category||"Other")}</span></td><td>${esc(e.vendor||"")}</td><td class="muted">${esc(e.note||"")}</td><td class="r num">${money(e.amount)}</td><td class="r"><button class="btn sm ghost" data-act="editExp" data-id="${esc(e.id)}">Edit</button></td></tr>`).join("")}
+  </tbody></table></div></div>
+  <div class="panel"><div class="panel-h"><h2>By category</h2>${seg}</div>${Object.keys(byCat).length?`<div class="list">${Object.entries(byCat).sort((a,b)=>b[1]-a[1]).map(([c,v])=>`<div class="li" style="display:block"><div class="row" style="justify-content:space-between"><span>${esc(c)}</span><span class="num">${money(v)}</span></div><div class="hbar"><span style="width:${v/maxC*100}%;background:var(--spend)"></span></div></div>`).join("")}</div><p class="muted" style="margin-top:10px">Total ${money(st.spent)}</p>`:`<p class="muted">Nothing spent in this period.</p>`}</div></section>`;
+}
+
+/* ---------- price scout ---------- */
+const SCOUT = { mcp:null, sample:null, hostListed:null, tabId:null };
+function vPrices(){
+  const tabs = `<div class="tabs" role="tablist"><button role="tab" data-act="scoutTab" data-v="search" aria-selected="${S.ui.scoutTab==="search"}">Search</button><button role="tab" data-act="scoutTab" data-v="stores" aria-selected="${S.ui.scoutTab==="stores"}">Stores (${S.stores.length})</button><button role="tab" data-act="scoutTab" data-v="history" aria-selected="${S.ui.scoutTab==="history"}">Recent searches</button></div>`;
+  const head = `<div class="head"><div><h1>Price scout</h1><p>Searches your stores' websites in Claude's browser and pulls out each product's size and price, so you can compare cost per pound or per 100 g.</p></div></div>`;
+  let body = "";
+  if (S.ui.scoutTab==="stores") body = vStores();
+  else if (S.ui.scoutTab==="history") body = vHistory();
+  else body = vScoutSearch();
+  return head + tabs + body;
+}
+function scoutAvailability(){
+  if (SCOUT.mcp===null) return `<div class="warnbox">Price search runs in the Claude desktop app, through its built-in browser. Open Bake Ledger there, or install it as an app.</div>`;
+  if (SCOUT.hostListed===false) return `<div class="warnbox">Claude's browser isn't reachable from here. Price search works when Bake Ledger is open in the Claude desktop app or installed as an app.</div>`;
+  if (SCOUT.sample===null) return `<div class="warnbox">Reading prices needs Claude, which isn't available in this view.</div>`;
+  return "";
+}
+function vScoutSearch(){
+  const run = S.ui.scoutRun || S.ui.scoutView;
+  const stores = [...S.stores].sort((a,b)=>(a.order||0)-(b.order||0)||byName(a,b));
+  const pick = stores.length ? `<div class="storepick">${stores.map(s=>`<label class="${s.searchUrl?"":"off"}" title="${s.searchUrl?"":"No search address yet: add one under Stores"}"><input type="checkbox" data-store="${esc(s.id)}" ${s.enabled!==false && s.searchUrl?"checked":""} ${s.searchUrl?"":"disabled"}>${esc(s.name)}</label>`).join("")}</div>` : `<p class="muted">No stores yet. <button class="btn sm" data-act="scoutTab" data-v="stores">Add a store</button></p>`;
+  const busy = S.ui.scoutRun && S.ui.scoutRun.busy;
+  const form = `<div class="panel scout-form">
+    <div class="row" style="flex-wrap:nowrap"><label class="search" style="flex:1"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/></svg><input id="scoutQ" data-model="scoutQ" placeholder="e.g. mascarpone, ladyfingers, unsalted butter" value="${esc(S.ui.scoutQ)}" aria-label="Item to price" ${busy?"disabled":""}></label>
+    ${busy?`<button class="btn" data-act="scoutStop">Stop</button>`:`<button class="btn primary" data-act="scoutGo">Search stores</button>`}</div>
+    ${pick}
+    ${scoutAvailability()}
+  </div>`;
+  if (!run) return form + `<p class="muted">Pick stores, type an ingredient and search. The first time, a store may ask you to choose your local branch or prove you're human in Claude's browser. Do that once there yourself, then search again.</p>`;
+  const all = run.results.flatMap(r => (r.items||[]).map(it=>({...it, store:r.store})));
+  const unitBase = (() => { const c={}; for (const it of all){ const b = it.sizeUnit && UNITS[it.sizeUnit] ? UNITS[it.sizeUnit].b : null; if(b) c[b]=(c[b]||0)+1; } return Object.entries(c).sort((a,b)=>b[1]-a[1])[0]?.[0] || "g"; })();
+  const per = it => { const u = UNITS[it.sizeUnit]; if (!u || u.b!==unitBase || !(it.sizeQty>0) || !(it.price>0)) return null; return it.price / (it.sizeQty*u.f); };
+  const bestVal = Math.min(...all.map(per).filter(v=>v!=null));
+  const perLabel = v => v==null ? "—" : unitBase==="each" ? money(v)+" ea" : unitBase==="ml" ? money(v*100)+"/100 ml" : money(v*453.592)+"/lb";
+  const results = run.results.map((r, ri) => `<div class="panel res-store"><div class="res-h"><h3>${esc(r.store)}</h3>
+      ${r.status==="busy"?`<span class="muted"><span class="spin"></span> ${esc(r.msg||"Working…")}</span>`: r.status==="ok"?`<span class="chip good">${(r.items||[]).length} found</span>`: r.status==="queued"?`<span class="chip">waiting</span>`:`<span class="chip ${r.status==="attention"?"warn":"bad"}">${r.status==="attention"?"needs you":"failed"}</span>`}</div>
+      ${r.status==="attention"||r.status==="error"?`<div class="${r.status==="attention"?"warnbox":"badbox"}">${esc(r.msg)}</div>${r.status==="attention"&&r.url?`<div class="row"><button class="btn sm" data-act="openInBrowser" data-url="${esc(r.url)}">Open in Claude's browser</button></div>`:""}`:""}
+      ${(r.items||[]).length?`<div class="tbl-wrap"><table><thead><tr><th>Product</th><th>Size</th><th class="r">Price</th><th class="r">Unit price</th><th></th></tr></thead><tbody>${[...r.items].sort((a,b)=>(per(a)??1e9)-(per(b)??1e9)).map((it)=>{ const pv = per(it); const idx = r.items.indexOf(it); return `<tr class="${pv!=null&&pv===bestVal?"best":""}"><td>${esc(it.name)}${pv!=null&&pv===bestVal?` <span class="chip good">best value</span>`:""}</td><td class="num">${esc(it.size||"")}</td><td class="r num">${money(it.price)}${it.wasPrice?`<div class="muted" style="font-size:.74rem;text-decoration:line-through">${money(it.wasPrice)}</div>`:""}</td><td class="r num">${perLabel(pv)}</td><td class="r"><button class="btn sm" data-act="usePrice" data-r="${ri}" data-i="${idx}">Use price</button></td></tr>`; }).join("")}</tbody></table></div>`: r.status==="ok"?`<p class="muted">No matching products on the page.</p>`:""}
+    </div>`).join("");
+  return form + `<div class="row" style="justify-content:space-between"><h2>“${esc(run.q)}”</h2><span class="muted">${run.at?new Date(run.at).toLocaleString():""}</span></div>` + results;
+}
+function vStores(){
+  const stores = [...S.stores].sort((a,b)=>(a.order||0)-(b.order||0)||byName(a,b));
+  return `<div class="row" style="justify-content:space-between"><p class="muted" style="max-width:70ch">Each store needs a search address with <span class="mono">{q}</span> where the item name goes. To add one, search any item on the store's website and paste the results page address in. Bake Ledger works out the rest.</p><button class="btn primary" data-act="newStore">Add store</button></div>
+  ${stores.length?`<div class="panel" style="padding:6px 8px"><div class="tbl-wrap"><table><thead><tr><th>Store</th><th>Search address</th><th>Notes</th><th></th></tr></thead><tbody>${stores.map(s=>`<tr><td><b>${esc(s.name)}</b>${s.enabled===false?` <span class="chip">off</span>`:""}</td><td class="mono" style="font-size:.78rem;max-width:34ch;word-break:break-all">${s.searchUrl?esc(s.searchUrl):`<span class="chip warn">not set</span>`}</td><td class="muted" style="font-size:.84rem;max-width:44ch">${esc(s.notes||"")}</td><td class="r" style="white-space:nowrap">${safeUrl(s.homeUrl)?`<button class="btn sm" data-act="openInBrowser" data-url="${esc(s.homeUrl)}">Set up in browser</button> `:""}<button class="btn sm ghost" data-act="editStore" data-id="${esc(s.id)}">Edit</button></td></tr>`).join("")}</tbody></table></div></div>`:`<div class="empty"><h3>No stores yet</h3><p>Add the stores you shop at.</p></div>`}`;
+}
+function vHistory(){
+  if (!S.searches.length) return `<p class="muted">Searches you run are kept here (the latest 30).</p>`;
+  return `<div class="panel"><div class="list">${S.searches.map(s=>{ const n = (s.results||[]).reduce((a,r)=>a+(r.items||[]).length,0); return `<div class="li"><span class="t"><b>${esc(s.q)}</b> <span class="muted">· ${new Date(s.at).toLocaleString()} · ${n} products from ${(s.results||[]).filter(r=>r.status==="ok").length} stores</span></span><span class="row" style="gap:6px"><button class="btn sm" data-act="viewSearch" data-id="${esc(s.id)}">View</button><button class="btn sm ghost danger" data-act="delSearch" data-id="${esc(s.id)}">Delete</button></span></div>`; }).join("")}</div></div>`;
+}
+const textOf = r => (r && r.content || []).filter(b=>b.type==="text").map(b=>b.text).join("\n");
+function mcpMsg(e){
+  const c = e && e.code;
+  if (c==="server_not_connected") return "Claude's browser didn't answer. Make sure the Claude desktop app is open, then use Bake Ledger from inside it (the app's main window). A web browser tab can't reach it.";
+  if (c==="cancelled" || c==="not_in_manifest" || c==="approval_required") return "Browser access wasn't allowed. Allow it when asked, or turn it on in this artifact's Permissions.";
+  if (c==="server_unavailable" || c==="upstream_error") return "The browser didn't answer in time. Try again.";
+  if (c==="tool_error") return "The browser couldn't open that page: " + String(e.message||"").slice(0,160);
+  return (e && e.message) || "The browser step failed.";
+}
+async function browserOpen(url){
+  const m = SCOUT.mcp; if (!m) throw {code:"server_not_connected"};
+  if (SCOUT.tabId){ try { await m.callTool(BROWSER,"navigate",{url, tabId:SCOUT.tabId}); return; } catch(e){ if (e && (e.code==="cancelled"||e.code==="not_in_manifest"||e.code==="server_not_connected")) throw e; SCOUT.tabId=null; } }
+  const r = await m.callTool(BROWSER,"preview_start",{url});
+  const t = textOf(r) + JSON.stringify(r.payload||"");
+  const mt = t.match(/"?tabId"?\s*[:=]\s*\\?"([^"\\]+)/); SCOUT.tabId = mt ? mt[1] : null;
+}
+const BLOCK_RE = /press\s*&\s*hold|verify (that )?you('| a)re (a )?human|are you a robot|captcha|quick verification|access denied|request was blocked|403\s*forbidden|unusual traffic/i;
+const STORE_RE = /select (your|a) (lidl )?store|choose (your|a) store|set your store|enter (your )?zip/i;
+async function scoutGo(){
+  const q = S.ui.scoutQ.trim(); if (!q){ toast("Type an item to search for."); return; }
+  if (!SCOUT.mcp){ toast("Price search needs the Claude desktop app."); return; }
+  if (!SCOUT.sample){ toast("Reading prices needs Claude, which isn't available here."); return; }
+  const ids = [...document.querySelectorAll("[data-store]:checked")].map(x=>x.dataset.store);
+  const stores = ids.map(id=>S.stores.find(s=>s.id===id)).filter(s=>s && s.searchUrl);
+  if (!stores.length){ toast("Pick at least one store with a search address."); return; }
+  const run = S.ui.scoutRun = { q, at:Date.now(), busy:true, ctl:new AbortController(), results: stores.map(s=>({ storeId:s.id, store:s.name, status:"queued", items:[] })) };
+  S.ui.scoutView = null; render();
+  for (let i=0;i<stores.length;i++){
+    if (run.ctl.signal.aborted) break;
+    const s = stores[i], r = run.results[i];
+    const url = s.searchUrl.replace(/\{q\}/g, encodeURIComponent(q));
+    r.url = url; r.status="busy"; r.msg="Opening the page…"; render();
+    try{
+      await browserOpen(url);
+      r.msg="Waiting for prices to load…"; render();
+      try { await SCOUT.mcp.callTool(BROWSER,"computer",{action:"wait", duration:4, ...(SCOUT.tabId?{tabId:SCOUT.tabId}:{})}); } catch(_){}
+      const pr = await SCOUT.mcp.callTool(BROWSER,"get_page_text",{max_chars:14000, ...(SCOUT.tabId?{tabId:SCOUT.tabId}:{})});
+      let text = textOf(pr) || String(pr.payload||"");
+      text = text.replace(/\n?Tab Context:[\s\S]*$/,"");
+      if (BLOCK_RE.test(text) && text.length < 2500){ r.status="attention"; r.msg = `${s.name} showed a "prove you're human" check. Open it in Claude's browser, complete the check yourself, then search again.`; render(); continue; }
+      r.msg="Reading products…"; render();
+      const prompt = `You are reading the visible text of a grocery store's search results page and extracting products.
+Store: ${s.name}
+The shopper searched for: "${q}"
+Return ONLY a JSON array (at most 12 items, in page order) of products that genuinely match the search, each:
+{"name": string, "size": string as written (e.g. "5 lb", "8 oz", "24 ct"), "sizeQty": number or null, "sizeUnit": one of "g","kg","oz","lb","ml","l","floz","qt","gal","each","dozen" or null, "price": number (current price in US dollars for one unit), "wasPrice": number or null}
+Rules: take the pack size from the product name when it is there; for counts like "24 ct" use sizeUnit "each"; for "fl oz" use "floz"; skip ads/banners that are not products and products with no price; do not invent anything. If there are no products with prices, return [].
+
+PAGE TEXT:
+"""
+${text.slice(0,12000)}
+"""`;
+      const items = await SCOUT.sample.json(prompt, { modelTier:"quick", signal:run.ctl.signal });
+      r.items = (Array.isArray(items)?items:[]).filter(x=>x && typeof x.name==="string" && Number(x.price)>0).slice(0,12).map(x=>({ name:String(x.name).slice(0,160), size:String(x.size||"").slice(0,40), sizeQty: Number(x.sizeQty)>0?Number(x.sizeQty):null, sizeUnit: UNITS[x.sizeUnit]?x.sizeUnit:null, price:Number(x.price), wasPrice:Number(x.wasPrice)>0?Number(x.wasPrice):null }));
+      if (!r.items.length && STORE_RE.test(text)){ r.status="attention"; r.msg = `${s.name} wants you to pick a local store before it shows prices. Open it in Claude's browser, choose your store, then search again.`; }
+      else if (!r.items.length && BLOCK_RE.test(text)){ r.status="attention"; r.msg = `${s.name} blocked the page. Open it in Claude's browser, complete any check there yourself, then search again.`; }
+      else if (!r.items.length){ r.status="attention"; r.msg = `No prices showed up on ${s.name}'s page. It may need you to pick a local store, answer a pop-up, or it may not carry “${q}”. Open it in Claude's browser to check, then search again.`; }
+      else { r.status="ok"; r.msg=""; }
+    } catch(e){
+      if (e && e.code==="cancelled" && run.ctl.signal.aborted){ r.status="error"; r.msg="Stopped."; break; }
+      r.status="error"; r.msg = (e && e.code && /^(not_granted|sampling_disabled|rate_limited|invalid_json|refused|empty_completion)$/.test(e.code)) ? ({not_granted:"Claude access wasn't allowed for this app.", sampling_disabled:"Claude isn't available on this account.", rate_limited:"Too many requests to Claude. Wait a minute and try again.", invalid_json:"Couldn't read products from that page. Try again.", refused:"Claude couldn't read that page.", empty_completion:"Couldn't read products from that page."}[e.code]) : mcpMsg(e);
+    }
+    render();
+  }
+  run.busy = false; render();
+  const done = run.results.filter(r=>r.status==="ok"||r.status==="attention"||r.status==="error");
+  if (done.length && S.db){
+    try{
+      if (S.searches.length>=30){ const old = S.searches[S.searches.length-1]; await del("searches", old.id); }
+      run.id = await put("searches", null, { q:run.q, at:run.at, results: run.results.map(r=>({ storeId:r.storeId, store:r.store, status:r.status==="busy"||r.status==="queued"?"error":r.status, msg:r.msg||"", url:r.url||"", items:r.items||[] })) });
+    }catch(e){ toast(errText(e)); }
+  }
+}
+
+/* ---------- modal ---------- */
+let modalSubmit = null;
+function openModal({ title, body, submit="Save", onSubmit, left="" }){
+  $("#modalTitle").textContent = title;
+  $("#modalBody").innerHTML = body + `<p class="err" id="modalErr" hidden></p>`;
+  $("#modalFoot").innerHTML = `<div class="row">${left}</div><div class="row"><button type="button" class="btn ghost" data-act="closeModal">Cancel</button>${onSubmit?`<button type="submit" class="btn primary" id="modalOk">${esc(submit)}</button>`:""}</div>`;
+  modalSubmit = onSubmit; const d = $("#modal"); if (!d.open) d.showModal();
+  const first = $("#modalBody input:not([type=hidden]):not([type=checkbox]), #modalBody select, #modalBody textarea"); if (first) first.focus();
+}
+function closeModal(){ const d=$("#modal"); if (d.open) d.close(); modalSubmit=null; }
+function modalErr(msg){ const e=$("#modalErr"); e.textContent=msg; e.hidden=!msg; }
+$("#modalForm").addEventListener("submit", async ev => {
+  ev.preventDefault(); if (!modalSubmit) return;
+  const ok = $("#modalOk"); if (ok) ok.disabled = true; modalErr("");
+  try { const r = await modalSubmit(new FormData($("#modalForm"))); if (r!==false) closeModal(); }
+  catch(e){ modalErr(errText(e)); }
+  finally { if (ok) ok.disabled = false; }
+});
+const val = (fd,k) => String(fd.get(k) ?? "").trim();
+const num = (fd,k) => { const v = parseFloat(val(fd,k)); return isFinite(v) ? v : 0; };
+const delBtn = act => `<button type="button" class="btn danger" data-act="${act}">Delete</button>`;
+function armed(btn){ if (btn.dataset.armed) return true; btn.dataset.armed="1"; btn.textContent="Click again to delete"; setTimeout(()=>{ if(btn.isConnected){ delete btn.dataset.armed; btn.textContent="Delete"; } }, 4000); return false; }
+
+/* ingredient form */
+function ingForm(i){
+  i = i || { base:"g", packUnit:"lb" };
+  const du = i.id ? (i.dispUnit && baseOf(i.dispUnit)===i.base ? i.dispUnit : bestUnit(i.base)) : "g";
+  openModal({ title: i.id ? "Edit pantry item" : "Add pantry item",
+    body: `<label class="f"><span>Name</span><input id="f_name" name="name" required value="${esc(i.name||"")}" placeholder="Mascarpone"></label>
+    <div class="fg"><label class="f"><span>Measured by</span><select id="f_base" name="base">${Object.entries(BASES).map(([k,l])=>`<option value="${k}" ${k===i.base?"selected":""}>${l}</option>`).join("")}</select></label>
+    <div class="f"><span>On hand</span><div class="qu"><input id="f_oh" name="onHand" type="number" step="any" min="0" value="${i.id?round(fromBase(i.onHand,du),3):""}" placeholder="0"><select id="f_ohu" name="ohUnit">${unitOptions(du)}</select></div></div>
+    <div class="f"><span>Alert me below</span><div class="qu"><input id="f_low" name="lowAt" type="number" step="any" min="0" value="${i.lowAt?round(fromBase(i.lowAt,du),3):""}" placeholder="optional"><span class="muted" style="align-self:center" id="f_lowu">${esc(UNITS[du].l)}</span></div></div></div>
+    <div class="fg"><div class="f"><span>Pack you buy</span><div class="qu"><input id="f_pq" name="packQty" type="number" step="any" min="0" value="${i.packQty||""}" placeholder="5"><select id="f_pu" name="packUnit">${unitOptions(i.packUnit||"lb")}</select></div></div>
+    <label class="f"><span>Pack price ($)</span><input id="f_pp" name="packPrice" type="number" step="0.01" min="0" value="${i.packPrice||""}" placeholder="4.29"></label>
+    <label class="f"><span>Usual store</span><input id="f_store" name="store" list="storeList" value="${esc(i.store||"")}"><datalist id="storeList">${S.stores.map(s=>`<option value="${esc(s.name)}">`).join("")}</datalist></label></div>
+    <p class="muted" style="font-size:.84rem">Weights can be entered in any unit and are stored in grams. Use “Count” for eggs or ladyfingers.</p>
+    <div class="f"><span>Allergens ${i.allergensSet?"":`<span class="chip warn" style="margin-left:4px">suggested from the name: check the label</span>`}</span><div id="f_alg">${algPicker("alg", i.allergensSet ? ingAllergens(i) : suggestAllergens(i.name))}</div></div>`,
+    left: i.id ? delBtn("delIng") : "",
+    onSubmit: async fd => {
+      const name = val(fd,"name"); if (!name){ modalErr("Give the item a name."); return false; }
+      const dup = ingByName(name); if (dup && dup.id!==i.id){ modalErr(`${dup.name} is already in the pantry.`); return false; }
+      const base = val(fd,"base"), ohU = val(fd,"ohUnit"), pu = val(fd,"packUnit");
+      if (baseOf(ohU)!==base){ modalErr(`On hand is in ${UNITS[ohU].l}, but this item is measured by ${BASES[base].toLowerCase()}.`); return false; }
+      if (num(fd,"packQty")>0 && baseOf(pu)!==base){ modalErr(`Pack size is in ${UNITS[pu].l}, but this item is measured by ${BASES[base].toLowerCase()}.`); return false; }
+      const { id:_drop, ...keep } = i;
+      const data = { ...keep, name, base, onHand: toBase(num(fd,"onHand"), ohU), lowAt: toBase(num(fd,"lowAt"), ohU), dispUnit: ohU, packQty:num(fd,"packQty"), packUnit:pu, packPrice:num(fd,"packPrice"), store:val(fd,"store"), priceNote: i.priceNote||"", allergens: fd.getAll("alg"), allergensSet:true, updatedAt:Date.now(), createdAt: i.createdAt||Date.now() };
+      await put("ingredients", i.id||null, data); toast(i.id?"Saved":"Added to pantry");
+    }});
+  $("#modalBody").dataset.id = i.id||"";
+  const syncU = () => { const b = $("#f_base").value; const cur = $("#f_ohu").value; const u = baseOf(cur)===b ? cur : bestUnit(b); $("#f_ohu").innerHTML = unitOptions(u, b); $("#f_lowu").textContent = UNITS[u].l; const pu=$("#f_pu").value; $("#f_pu").innerHTML = unitOptions(baseOf(pu)===b?pu:(b==="g"?"lb":b==="ml"?"floz":"each"), b); };
+  $("#f_base").addEventListener("change", syncU); $("#f_ohu").addEventListener("change", ()=>$("#f_lowu").textContent=UNITS[$("#f_ohu").value].l); syncU();
+  if (!i.allergensSet){ let touched = false; $("#f_alg").addEventListener("change", ()=>{ touched = true; });
+    $("#f_name").addEventListener("input", e => { if (!touched) $("#f_alg").innerHTML = algPicker("alg", suggestAllergens(e.target.value)); }); }
+}
+function restockForm(i){
+  openModal({ title:`Restock ${i.name}`,
+    body:`<div class="fg"><label class="f"><span>Packs bought</span><input id="r_n" name="n" type="number" step="any" min="0" value="1"></label>
+      <div class="f"><span>Pack size</span><div class="qu"><input id="r_pq" name="packQty" type="number" step="any" min="0" value="${i.packQty||""}"><select id="r_pu" name="packUnit">${unitOptions(i.packUnit && baseOf(i.packUnit)===i.base ? i.packUnit : bestUnit(i.base), i.base)}</select></div></div>
+      <label class="f"><span>Price per pack ($)</span><input id="r_pp" name="packPrice" type="number" step="0.01" min="0" value="${i.packPrice||""}"></label></div>
+      <div class="fg"><label class="f"><span>Store</span><input id="r_store" name="store" list="storeList2" value="${esc(i.store||"")}"><datalist id="storeList2">${S.stores.map(s=>`<option value="${esc(s.name)}">`).join("")}</datalist></label>
+      <label class="f"><span>Date</span><input id="r_date" name="date" type="date" value="${today()}"></label></div>
+      <label class="check"><input type="checkbox" id="r_exp" name="logExp" checked> Log the cost under Expenses</label>
+      <p class="muted" id="r_sum"></p>`,
+    submit:"Add to pantry",
+    onSubmit: async fd => {
+      const n = num(fd,"n"), pq = num(fd,"packQty"), pu = val(fd,"packUnit"), pp = num(fd,"packPrice");
+      if (!(n>0 && pq>0)){ modalErr("Enter how many packs and the pack size."); return false; }
+      const add = n*toBase(pq,pu);
+      await patch("ingredients", i.id, { onHand:(Number(i.onHand)||0)+add, packQty:pq, packUnit:pu, packPrice:pp, store:val(fd,"store"), updatedAt:Date.now() });
+      if (fd.get("logExp") && pp>0) await put("expenses", null, { date: val(fd,"date")||today(), category:"Ingredients", amount: round(n*pp,2), vendor: val(fd,"store"), note: `${round(n,2)}× ${i.name} (${round(pq,2)} ${UNITS[pu].l})`, ing:i.id, createdAt:Date.now() });
+      toast(`Added ${fmtBase(add,i.base)} of ${i.name}`);
+    }});
+  const upd = () => { const n=parseFloat($("#r_n").value)||0, pq=parseFloat($("#r_pq").value)||0, pp=parseFloat($("#r_pp").value)||0; $("#r_sum").textContent = n&&pq ? `Adds ${fmtBase(n*toBase(pq,$("#r_pu").value), i.base)} · total ${money(n*pp)}` : ""; };
+  ["r_n","r_pq","r_pp","r_pu"].forEach(id=>$("#"+id).addEventListener("input",upd)); upd();
+}
+
+/* dish form */
+function lineRow(l){ l = l || {}; return `<div class="lr" data-line><input list="ingList" name="ln" placeholder="Ingredient" value="${esc(l.name||"")}" aria-label="Ingredient"><input name="lq" type="number" step="any" min="0" placeholder="Qty" value="${l.qty!=null?esc(l.qty):""}" aria-label="Quantity"><select name="lu" aria-label="Unit">${unitOptions(l.unit||"g")}</select><button type="button" class="x" data-act="rmLine" aria-label="Remove">×</button></div>`; }
+function dishForm(d){
+  d = d || { portions:12, portionLabel:"slices", lines:[], steps:[] };
+  const cats = [...new Set(S.dishes.map(x=>x.category).filter(Boolean))];
+  const lines = (d.lines||[]).map(l=>{ const ing = ingById(l.ing); const u = l.unit && UNITS[l.unit] ? l.unit : bestUnit(ing?ing.base:"g"); return { name: ing?ing.name:"", qty: round(fromBase(l.qty,u),3), unit:u }; });
+  openModal({ title: d.id ? `Edit ${d.name}` : "New dish",
+    body:`<details class="helper" ${d.id?"":""}><summary>Paste a recipe and let Claude fill this in</summary>
+        <div class="f"><textarea id="recipePaste" placeholder="Paste a recipe from anywhere. Cups are turned into grams for dry ingredients."></textarea></div>
+        <div class="row" style="margin-top:8px"><button type="button" class="btn sm" data-act="parseRecipe">Fill in the form</button><span class="muted" id="parseState" style="font-size:.85rem"></span></div></details>
+      <div class="fg"><label class="f"><span>Name</span><input id="d_name" name="name" value="${esc(d.name||"")}" placeholder="Classic tiramisu"></label>
+      <label class="f"><span>Category</span><input id="d_cat" name="category" list="catList" value="${esc(d.category||"")}" placeholder="Cakes"><datalist id="catList">${cats.map(c=>`<option value="${esc(c)}">`).join("")}</datalist></label>
+      <label class="f"><span>Pan / format</span><input id="d_pan" name="pan" value="${esc(d.pan||"")}" placeholder="9×13 in dish"></label></div>
+      <div class="fg"><label class="f"><span>Portions per batch</span><input id="d_por" name="portions" type="number" step="any" min="1" value="${esc(d.portions||1)}"></label>
+      <label class="f"><span>Portion name</span><input id="d_pl" name="portionLabel" value="${esc(d.portionLabel||"")}" placeholder="slices, cups, whole tray"></label>
+      <label class="f"><span>Price per portion ($)</span><input id="d_price" name="price" type="number" step="0.01" min="0" value="${d.price||""}"></label>
+      <label class="f"><span>Packaging per batch ($)</span><input id="d_extra" name="extraCost" type="number" step="0.01" min="0" value="${d.extraCost||""}" placeholder="boxes, labels"></label></div>
+      <div><div class="label" style="margin-bottom:8px">Ingredients for one batch</div><div class="lines" id="lines">${(lines.length?lines:[{},{},{}]).map(lineRow).join("")}</div>
+      <datalist id="ingList">${S.ingredients.map(i=>`<option value="${esc(i.name)}">`).join("")}</datalist>
+      <div class="row" style="margin-top:8px"><button type="button" class="btn sm" data-act="addLine">Add ingredient</button><span class="muted" style="font-size:.82rem">New names are added to your pantry.</span></div></div>
+      <div class="fg"><label class="f"><span>Prep (min)</span><input id="d_prep" name="prepMin" type="number" min="0" value="${d.prepMin||""}"></label><label class="f"><span>Bake (min)</span><input id="d_bake" name="bakeMin" type="number" min="0" value="${d.bakeMin||""}"></label><label class="f"><span>Chill (hours)</span><input id="d_chill" name="chillHrs" type="number" step="any" min="0" value="${d.chillHrs||""}"></label><label class="f"><span>Oven (°F)</span><input id="d_oven" name="ovenF" type="number" min="0" value="${d.ovenF||""}"></label></div>
+      <label class="f"><span>Method, one step per line</span><textarea id="d_steps" name="steps" placeholder="Whisk yolks and sugar over a bain-marie to 160°F…">${esc((d.steps||[]).join("\n"))}</textarea></label>
+      <label class="f"><span>Notes</span><textarea id="d_notes" name="notes" style="min-height:70px" placeholder="Best after an overnight set. Dust cocoa just before pickup.">${esc(d.notes||"")}</textarea></label>`,
+    left: d.id ? delBtn("delDish") : "",
+    onSubmit: async fd => {
+      const name = val(fd,"name"); if (!name){ modalErr("Give the dish a name."); return false; }
+      const rows = [...document.querySelectorAll("#lines [data-line]")].map(r=>({ name:r.querySelector("[name=ln]").value.trim(), qty:parseFloat(r.querySelector("[name=lq]").value), unit:r.querySelector("[name=lu]").value })).filter(r=>r.name);
+      for (const r of rows){ if (!(r.qty>0)){ modalErr(`Enter an amount for ${r.name}.`); return false; } const ing = ingByName(r.name); if (ing && baseOf(r.unit)!==ing.base){ modalErr(`${ing.name} is measured by ${BASES[ing.base].toLowerCase()} in your pantry. Pick a matching unit.`); return false; } }
+      const out = [];
+      for (const r of rows){ let ing = ingByName(r.name); let id = ing && ing.id;
+        if (!id){ id = await put("ingredients", null, { name:r.name, allergens:suggestAllergens(r.name), allergensSet:false, base:baseOf(r.unit), onHand:0, lowAt:0, dispUnit: bestUnit(baseOf(r.unit)), packQty:0, packUnit: baseOf(r.unit)==="g"?"lb":baseOf(r.unit)==="ml"?"floz":"each", packPrice:0, store:"", priceNote:"", createdAt:Date.now(), updatedAt:Date.now() }); S.ingredients.push({ id, name:r.name, base:baseOf(r.unit) }); }
+        out.push({ ing:id, qty:toBase(r.qty, r.unit), unit:r.unit }); }
+      const { id:_drop, ...keep } = d;
+      const data = { ...keep, name, category:val(fd,"category"), pan:val(fd,"pan"), portions:Math.max(1,num(fd,"portions")||1), portionLabel:val(fd,"portionLabel"), price:num(fd,"price"), extraCost:num(fd,"extraCost"), lines:out,
+        prepMin:num(fd,"prepMin")||null, bakeMin:num(fd,"bakeMin")||null, chillHrs:num(fd,"chillHrs")||null, ovenF:num(fd,"ovenF")||null,
+        steps: val(fd,"steps").split(/\n+/).map(s=>s.replace(/^\s*(\d+[.)]|[-*•])\s*/,"").trim()).filter(Boolean), notes:val(fd,"notes"), createdAt:d.createdAt||Date.now(), updatedAt:Date.now() };
+      const id = await put("dishes", d.id||null, data); S.ui.openDish = id; toast(d.id?"Saved":"Dish added"); if (route()!=="dishes") location.hash="dishes"; else render();
+    }});
+  $("#modalBody").dataset.id = d.id||"";
+}
+async function parseRecipe(){
+  const txt = $("#recipePaste").value.trim(); const st = $("#parseState");
+  if (!txt){ st.textContent="Paste a recipe first."; return; }
+  if (!SCOUT.sample){ st.textContent="Claude isn't available in this view."; return; }
+  st.innerHTML = `<span class="spin"></span> Reading the recipe…`;
+  const pantry = S.ingredients.map(i=>i.name).join(", ") || "(empty)";
+  try{
+    const r = await SCOUT.sample.json(`Turn this recipe into structured data for a home baker's costing app.
+Reply with ONLY a JSON object:
+{"name": string, "category": string (e.g. "Cakes","Cookies","Pastries","Breads","Desserts"), "pan": string or "", "portions": number, "portionLabel": string (e.g. "slices"), "prepMin": number|null, "bakeMin": number|null, "chillHrs": number|null, "ovenF": number|null,
+ "ingredients": [{"name": string, "qty": number, "unit": one of "g","kg","oz","lb","ml","l","tsp","tbsp","cup","floz","each"}],
+ "steps": [string]}
+Rules: convert cups/tbsp/tsp of DRY or SOLID ingredients (flour, sugar, butter, cocoa, cheese, chocolate) to grams with standard baking weights; keep liquids in ml; keep eggs, yolks, ladyfingers and other counted items as "each". If an ingredient matches one already in the baker's pantry, use that exact pantry name. Pantry: ${pantry}.
+Keep steps concise and in order, without numbering.
+
+RECIPE:
+"""
+${txt.slice(0,20000)}
+"""`);
+    const set = (id,v) => { const el=$("#"+id); if (el && v!=null && v!=="" && !(id==="d_name" && el.value)) el.value = v; };
+    set("d_name", r.name); set("d_cat", r.category); set("d_pan", r.pan); set("d_por", r.portions); set("d_pl", r.portionLabel); set("d_prep", r.prepMin); set("d_bake", r.bakeMin); set("d_chill", r.chillHrs); set("d_oven", r.ovenF);
+    if (Array.isArray(r.ingredients) && r.ingredients.length){ $("#lines").innerHTML = r.ingredients.map(x=>lineRow({ name:String(x.name||""), qty:round(Number(x.qty)||0,2), unit: UNITS[x.unit]?x.unit:"g" })).join(""); }
+    if (Array.isArray(r.steps) && r.steps.length) $("#d_steps").value = r.steps.map(String).join("\n");
+    st.textContent = "Filled in. Check the amounts, then save.";
+  }catch(e){ st.textContent = ({not_granted:"Claude access wasn't allowed.", invalid_json:"Couldn't read that recipe. Try trimming it to just ingredients and steps.", rate_limited:"Too many requests. Try again in a minute.", cancelled:""}[e && e.code]) ?? "Couldn't read the recipe. Try again."; }
+}
+
+/* order form */
+function orderForm(o, presetDish){
+  if (o){ // details view for existing order
+    const wc = o.contact||{}, wf = o.fulfillment||{}, tel = String(wc.phone||"").replace(/[^d+]/g,"");
+    const webBox = o.source==="web" ? `<div class="note" style="white-space:normal"><b>Web order ${esc(o.webId)}</b> · sheet status ${esc(o.webStatus||"New")}${wc.lang==="es"?" · prefers Spanish":""}<br>
+      ${wc.phone?`Phone <a href="tel:${esc(tel)}">${esc(wc.phone)}</a>`:""}${wc.email?` · Email <a href="mailto:${esc(wc.email)}">${esc(wc.email)}</a>`:""}<br>
+      ${wf.method==="delivery"?`Delivery to ${esc(wf.address)} ${esc(wf.zip)}`:`Pickup at ${esc(wf.spot)}`}, ${fmtDate(o.date)}${wf.time?" at "+fmt12(wf.time):""}${o.fee?` · delivery fee ${money(o.fee)}`:""}</div>` : "";
+    openModal({ title:`Order · ${o.customer||"Walk-up"}`,
+      body: webBox + `<div class="fg"><label class="f"><span>Customer</span><input id="o_c" name="customer" value="${esc(o.customer||"")}"></label><label class="f"><span>Date</span><input id="o_d" name="date" type="date" value="${esc(o.date)}"></label>
+        <label class="f"><span>Payment</span><select id="o_p" name="payment">${["Cash","Venmo","Zelle","Cash App","Card","Other"].map(p=>`<option ${p===o.payment?"selected":""}>${p}</option>`).join("")}</select></label></div>
+        <label class="check"><input type="checkbox" id="o_paid" name="paid" ${o.paid?"checked":""}> Paid</label>
+        <div class="tbl-wrap"><table><thead><tr><th>Item</th><th class="r">Qty</th><th class="r">Price</th><th class="r">Cost</th></tr></thead><tbody>${(o.lines||[]).map(l=>`<tr><td>${esc(l.name)}</td><td class="r num">${round(l.qty,2)}</td><td class="r num">${money(l.price)}</td><td class="r num">${money(l.unitCost)}</td></tr>`).join("")}
+        <tr><td><b>Total</b></td><td></td><td class="r num"><b>${money(o.total)}</b></td><td class="r num">${money(o.cost)}</td></tr></tbody></table></div>
+        <p class="muted" style="font-size:.85rem">${o.deducted?"Ingredients were taken out of the pantry. Deleting this order puts them back.":"This order didn't change the pantry."} To change items, delete the order and log it again.</p>
+        <label class="f"><span>Notes</span><textarea id="o_n" name="notes" style="min-height:60px">${esc(o.notes||"")}</textarea></label>`,
+      left: delBtn("delOrder"),
+      onSubmit: async fd => { await patch("orders", o.id, { customer:val(fd,"customer"), date:val(fd,"date")||o.date, payment:val(fd,"payment"), paid:!!fd.get("paid"), notes:val(fd,"notes") }); toast("Saved"); } });
+    $("#modalBody").dataset.id = o.id; return;
+  }
+  const dishes = [...S.dishes].sort(byName);
+  const dishOpts = sel => dishes.map(d=>`<option value="${esc(d.id)}" ${d.id===sel?"selected":""}>${esc(d.name)}${d.portionLabel?` (${esc(d.portionLabel)})`:""}</option>`).join("");
+  const orow = (id) => { const d = dishById(id) || dishes[0]; return `<div class="lr o" data-oline><select name="od" aria-label="Dish">${dishOpts(d&&d.id)}</select><input name="oq" type="number" step="any" min="0" value="1" aria-label="Quantity"><input name="op" type="number" step="0.01" min="0" value="${d?d.price||"":""}" aria-label="Price each" placeholder="each"><button type="button" class="x" data-act="rmLine" aria-label="Remove">×</button></div>`; };
+  orderForm._row = orow;
+  openModal({ title:"New order",
+    body:`<div class="fg"><label class="f"><span>Customer</span><input id="o_c" name="customer" placeholder="Name (optional)"></label><label class="f"><span>Date</span><input id="o_d" name="date" type="date" value="${today()}"></label>
+      <label class="f"><span>Payment</span><select id="o_p" name="payment">${["Cash","Venmo","Zelle","Cash App","Card","Other"].map(p=>`<option>${p}</option>`).join("")}</select></label></div>
+      <div><div class="label" style="margin-bottom:8px">Items · dish, quantity, price each</div><div class="lines" id="olines">${orow(presetDish)}</div>
+      <div class="row" style="margin-top:8px"><button type="button" class="btn sm" data-act="addOLine">Add item</button></div></div>
+      <div class="row"><label class="check"><input type="checkbox" id="o_paid" name="paid" checked> Paid</label><label class="check"><input type="checkbox" id="o_ded" name="deduct" checked> Take ingredients out of the pantry</label></div>
+      <label class="f"><span>Notes</span><textarea id="o_n" name="notes" style="min-height:60px" placeholder="Pickup Saturday 2pm, no cocoa on top"></textarea></label>
+      <div class="note" id="o_sum"></div>`,
+    submit:"Log order",
+    onSubmit: async fd => {
+      const lines = [...document.querySelectorAll("#olines [data-oline]")].map(r=>{ const d = dishById(r.querySelector("[name=od]").value); return { d, qty:parseFloat(r.querySelector("[name=oq]").value)||0, price:parseFloat(r.querySelector("[name=op]").value)||0 }; }).filter(x=>x.d && x.qty>0);
+      if (!lines.length){ modalErr("Add at least one item with a quantity."); return false; }
+      const deduct = !!fd.get("deduct"); const need = {};
+      const outLines = lines.map(x=>{ const c = dishCost(x.d); if (deduct) for (const l of x.d.lines||[]) need[l.ing] = (need[l.ing]||0) + l.qty * x.qty / c.portions; return { dish:x.d.id, name:x.d.name, qty:x.qty, price:x.price, unitCost: round(c.perPortion,4) }; });
+      const deductions = [];
+      if (deduct) for (const [ingId, q] of Object.entries(need)){ const ing = ingById(ingId); if (!ing) continue; const have = Number(ing.onHand)||0; const take = Math.min(have, q); if (take>0){ await patch("ingredients", ingId, { onHand: have - take, updatedAt:Date.now() }); deductions.push({ ing:ingId, qty:take }); } }
+      const total = round(outLines.reduce((s,l)=>s+l.qty*l.price,0),2), cost = round(outLines.reduce((s,l)=>s+l.qty*l.unitCost,0),2);
+      await put("orders", null, { date:val(fd,"date")||today(), customer:val(fd,"customer"), payment:val(fd,"payment"), paid:!!fd.get("paid"), notes:val(fd,"notes"), lines:outLines, total, cost, deducted: deductions.length>0, deductions, createdAt:Date.now() });
+      toast(`Logged ${money(total)} order`);
+    }});
+  const upd = () => { let t=0,c=0; document.querySelectorAll("#olines [data-oline]").forEach(r=>{ const d=dishById(r.querySelector("[name=od]").value); const q=parseFloat(r.querySelector("[name=oq]").value)||0, p=parseFloat(r.querySelector("[name=op]").value)||0; t+=q*p; if(d) c+=q*dishCost(d).perPortion; }); $("#o_sum").innerHTML = `Total <b class="num">${money(t)}</b> · ingredient cost <span class="num">${money(c)}</span> · profit <b class="num" style="color:${t-c<0?"var(--bad)":"var(--good)"}">${money(t-c)}</b>`; };
+  $("#olines").addEventListener("input", upd);
+  $("#olines").addEventListener("change", e => { if (e.target.name==="od"){ const d=dishById(e.target.value); const p=e.target.closest("[data-oline]").querySelector("[name=op]"); if(d) p.value = d.price||""; } upd(); });
+  orderForm._upd = upd; upd();
+}
+
+/* expense form */
+function expForm(e){
+  e = e || {};
+  openModal({ title: e.id ? "Edit expense" : "Add expense",
+    body:`<div class="fg"><label class="f"><span>Date</span><input id="e_d" name="date" type="date" value="${esc(e.date||today())}"></label>
+      <label class="f"><span>Category</span><select id="e_c" name="category">${EXP_CATS.map(c=>`<option ${c===(e.category||"Ingredients")?"selected":""}>${c}</option>`).join("")}</select></label>
+      <label class="f"><span>Amount ($)</span><input id="e_a" name="amount" type="number" step="0.01" min="0" value="${e.amount||""}"></label></div>
+      <div class="fg"><label class="f"><span>Where</span><input id="e_v" name="vendor" list="storeList3" value="${esc(e.vendor||"")}" placeholder="Lidl, Amazon, market"><datalist id="storeList3">${S.stores.map(s=>`<option value="${esc(s.name)}">`).join("")}</datalist></label>
+      <label class="f"><span>Note</span><input id="e_n" name="note" value="${esc(e.note||"")}" placeholder="Cake boxes ×25"></label></div>
+      ${e.ing?`<p class="muted" style="font-size:.85rem">Logged from a pantry restock. Editing this doesn't change pantry amounts.</p>`:""}`,
+    left: e.id ? delBtn("delExp") : "",
+    onSubmit: async fd => { const a = num(fd,"amount"); if (!(a>0)){ modalErr("Enter the amount."); return false; }
+      const { id:_drop, ...rest } = e;
+      await put("expenses", e.id||null, { ...rest, date:val(fd,"date")||today(), category:val(fd,"category"), amount:round(a,2), vendor:val(fd,"vendor"), note:val(fd,"note"), createdAt:e.createdAt||Date.now() }); toast("Saved"); } });
+  $("#modalBody").dataset.id = e.id||"";
+}
+
+/* store form */
+function storeForm(s){
+  s = s || { enabled:true };
+  openModal({ title: s.id ? `Edit ${s.name}` : "Add store",
+    body:`<div class="fg"><label class="f"><span>Store name</span><input id="s_n" name="name" value="${esc(s.name||"")}" placeholder="Key Food (Bushwick)"></label>
+      <label class="f"><span>Home page (for setup)</span><input id="s_h" name="homeUrl" value="${esc(s.homeUrl||"")}" placeholder="https://…"></label></div>
+      <details class="helper" ${s.searchUrl?"":"open"}><summary>Build the search address from an example</summary>
+        <p class="muted" style="font-size:.85rem;margin-bottom:8px">On the store's site, search for something (say “flour”) and copy the address of the results page.</p>
+        <div class="fg"><label class="f"><span>Results page address</span><input id="s_ex" placeholder="https://store.com/search?q=flour"></label><label class="f"><span>Word you searched</span><input id="s_w" placeholder="flour"></label></div>
+        <div class="row" style="margin-top:8px"><button type="button" class="btn sm" data-act="buildTpl">Build address</button><span class="muted" id="s_msg" style="font-size:.85rem"></span></div></details>
+      <label class="f"><span>Search address (use {q} for the item)</span><input id="s_t" name="searchUrl" class="mono" value="${esc(s.searchUrl||"")}" placeholder="https://www.walmart.com/search?q={q}"></label>
+      <label class="f"><span>Notes</span><textarea id="s_no" name="notes" style="min-height:60px">${esc(s.notes||"")}</textarea></label>
+      <label class="check"><input type="checkbox" id="s_on" name="enabled" ${s.enabled!==false?"checked":""}> Include in searches by default</label>`,
+    left: s.id ? delBtn("delStore") : "",
+    onSubmit: async fd => { const name = val(fd,"name"); if(!name){ modalErr("Name the store."); return false; }
+      const t = val(fd,"searchUrl"); if (t && (!safeUrl(t) || !t.includes("{q}"))){ modalErr("The search address must start with https:// and contain {q}."); return false; }
+      const h = val(fd,"homeUrl"); if (h && !safeUrl(h)){ modalErr("The home page must start with https://"); return false; }
+      await put("stores", s.id||null, { name, homeUrl:h, searchUrl:t, notes:val(fd,"notes"), enabled:!!fd.get("enabled"), order:s.order ?? S.stores.length+1 }); toast("Store saved"); } });
+  $("#modalBody").dataset.id = s.id||"";
+}
+function usePriceForm(it){
+  const guess = S.ingredients.find(i=> it.name.toLowerCase().includes(i.name.toLowerCase())) || null;
+  const u = it.sizeUnit || "each";
+  openModal({ title:"Use this price",
+    body:`<div class="note"><b>${esc(it.name)}</b><br><span class="muted">${esc(it.store)} · ${esc(it.size||"")} · ${money(it.price)}</span></div>
+      <label class="f"><span>Pantry item</span><select id="u_i" name="ing"><option value="">New pantry item…</option>${[...S.ingredients].sort(byName).map(i=>`<option value="${esc(i.id)}" ${guess&&guess.id===i.id?"selected":""}>${esc(i.name)}</option>`).join("")}</select></label>
+      <label class="f" id="u_nw" ${guess?"hidden":""}><span>New item name</span><input id="u_n" name="newName" value="${esc(S.ui.scoutRun?.q || S.ui.scoutView?.q || "")}"></label>
+      <div class="fg"><div class="f"><span>Pack size</span><div class="qu"><input id="u_q" name="q" type="number" step="any" min="0" value="${it.sizeQty||""}"><select id="u_u" name="u">${unitOptions(u)}</select></div></div>
+      <label class="f"><span>Pack price ($)</span><input id="u_p" name="p" type="number" step="0.01" min="0" value="${it.price}"></label></div>`,
+    submit:"Save price",
+    onSubmit: async fd => {
+      const q = num(fd,"q"), un = val(fd,"u"), p = num(fd,"p"); if (!(q>0 && p>0)){ modalErr("Enter the pack size and price."); return false; }
+      const id = val(fd,"ing"); const note = `${it.name} · ${new Date().toLocaleDateString()}`;
+      if (id){ const ing = ingById(id); if (baseOf(un)!==ing.base){ modalErr(`${ing.name} is measured by ${BASES[ing.base].toLowerCase()}. Pick a matching unit.`); return false; }
+        await patch("ingredients", id, { packQty:q, packUnit:un, packPrice:p, store:it.store, priceNote:note, updatedAt:Date.now() }); toast(`Updated ${ing.name}`); }
+      else { const n = val(fd,"newName"); if (!n){ modalErr("Name the new item."); return false; } if (ingByName(n)){ modalErr(`${n} is already in the pantry; pick it from the list.`); return false; }
+        await put("ingredients", null, { name:n, base:baseOf(un), onHand:0, lowAt:0, dispUnit:bestUnit(baseOf(un)), packQty:q, packUnit:un, packPrice:p, store:it.store, priceNote:note, createdAt:Date.now(), updatedAt:Date.now() }); toast(`Added ${n} to the pantry`); }
+    }});
+  $("#u_i").addEventListener("change", e => { $("#u_nw").hidden = !!e.target.value; });
+}
+
+/* ---------- allergens ---------- */
+const ALLERGENS = [
+  {k:"milk",en:"Milk (dairy)"},{k:"eggs",en:"Eggs"},{k:"wheat",en:"Wheat"},{k:"gluten",en:"Gluten"},{k:"peanuts",en:"Peanuts"},{k:"treenuts",en:"Tree nuts"},
+  {k:"soy",en:"Soy"},{k:"sesame",en:"Sesame"},{k:"fish",en:"Fish"},{k:"shellfish",en:"Shellfish"},{k:"alcohol",en:"Alcohol"},{k:"caffeine",en:"Caffeine"}];
+const ALG = Object.fromEntries(ALLERGENS.map(a=>[a.k,a]));
+/* A first guess from the ingredient's name. The baker confirms it against the package label. */
+function suggestAllergens(name){
+  const n = " " + String(name||"").toLowerCase() + " ", s = new Set();
+  const notDairy = /(coconut|almond|oat|soy|rice|cashew)\s+(milk|cream|yogh?urt)|cocoa butter|peanut butter|apple butter|nut butter|cream of tartar|cream soda/;
+  if (/milk|cream|mascarpone|butter|cheese|yogh?urt|ricotta|whey|casein|ghee|custard|lactose|dulce de leche|condensed|evaporated|kefir|cr[eè]me/.test(n) && !notDairy.test(n)) s.add("milk");
+  if (/\beggs?\b|yolk|meringue|lady ?fingers?|savoiardi|mayonnaise|brioche|challah/.test(n)) s.add("eggs");
+  const notWheat = /(almond|coconut|rice|corn|oat|cassava|tapioca|potato|chickpea|buckwheat|gluten[- ]free)\s*(flour|meal|starch)|corn ?starch/;
+  if (/flour|wheat|lady ?fingers?|savoiardi|graham|cookie|biscuit|wafer|bread|panko|semolina|farina|pastry|phyllo|filo|puff|pie (crust|shell)|cracker|brioche|challah|pasta|couscous|bulgur|spelt|pretzel/.test(n) && !notWheat.test(n)) s.add("wheat");
+  if (s.has("wheat") || /barley|\brye\b|malt|spelt|\boats?\b|oatmeal/.test(n)) s.add("gluten");
+  if (/peanut/.test(n)) s.add("peanuts");
+  if (/almond|walnut|pecan|pistachio|hazelnut|cashew|macadamia|brazil nut|pine nut|praline|nutella|marzipan|frangipane|amaretti|chestnut|gianduja/.test(n)) s.add("treenuts");
+  if (/\bsoy|soya|lecithin|tofu|edamame|\bmiso\b/.test(n)) s.add("soy");
+  if (/sesame|tahini|benne/.test(n)) s.add("sesame");
+  if (/anchov|salmon|tuna|\bcod\b|\bfish\b/.test(n)) s.add("fish");
+  if (/shrimp|crab|lobster|prawn|\bclams?\b|mussel|oyster|scallop|crawfish/.test(n)) s.add("shellfish");
+  if (/\brum\b|marsala|liqueur|brandy|cognac|\bwine\b|kahl[uú]a|amaretto|bourbon|whiske?y|vodka|grand marnier|baileys|cointreau|sherry|\bbeer\b|\bstout\b|tequila|limoncello|frangelico|triple sec|\bgin\b|\bsake\b/.test(n)) s.add("alcohol");
+  if (/coffee|espresso|matcha|black tea|green tea|\bchai\b|cold brew|kahl[uú]a/.test(n)) s.add("caffeine");
+  return ALLERGENS.map(a=>a.k).filter(k=>s.has(k));
+}
+const ingAllergens = i => i && Array.isArray(i.allergens) ? i.allergens : [];
+function dishAllergens(d, withExtra=true){
+  const s = new Set(), unchecked = new Set();
+  for (const l of d.lines||[]){ const i = ingById(l.ing); if (!i) continue; if (!i.allergensSet) unchecked.add(i.name); ingAllergens(i).forEach(a=>s.add(a)); }
+  if (withExtra) for (const a of (d.listing && d.listing.extra)||[]) s.add(a);
+  if (s.has("wheat")) s.add("gluten");
+  return { list: ALLERGENS.map(a=>a.k).filter(k=>s.has(k)), unchecked:[...unchecked] };
+}
+const algChips = list => list.length ? list.map(k=>`<span class="chip warn">${esc(ALG[k] ? ALG[k].en : k)}</span>`).join(" ") : "";
+const algPicker = (name, sel) => `<div class="storepick algpick">${ALLERGENS.map(a=>`<label><input type="checkbox" name="${esc(name)}" value="${a.k}" ${sel.includes(a.k)?"checked":""}> ${esc(a.en)}</label>`).join("")}</div>`;
+function allergenReview(){
+  const list = [...S.ingredients].sort((a,b)=> (a.allergensSet?1:0)-(b.allergensSet?1:0) || byName(a,b));
+  if (!list.length){ toast("Add pantry items first."); return; }
+  openModal({ title:"Check allergens",
+    body:`<p class="muted">Items not checked yet have ticks suggested from their name. Compare them with the package labels, then save. Every dish's allergen warning on the order page comes from these.</p>
+      ${list.map(i=>`<div class="algrow"><div class="row" style="gap:8px"><b>${esc(i.name)}</b>${i.allergensSet?`<span class="chip good">checked</span>`:`<span class="chip warn">not checked</span>`}</div>${algPicker("a_"+i.id, i.allergensSet ? ingAllergens(i) : suggestAllergens(i.name))}</div>`).join("")}`,
+    submit:"Save all as checked",
+    onSubmit: async fd => { let n = 0;
+      for (const i of list){ const sel = fd.getAll("a_"+i.id); if (i.allergensSet && sel.join()===ingAllergens(i).join()) continue;
+        await patch("ingredients", i.id, { allergens:sel, allergensSet:true, updatedAt:Date.now() }); n++; }
+      toast(n ? `Saved allergens for ${n} item${n>1?"s":""}` : "No changes"); } });
+}
+
+/* ---------- storefront: settings ---------- */
+const DEFAULT_ES = {
+  "Our kitchen handles common allergens. Each dish lists what it contains, but we can't guarantee any item is free of traces of others. If you have a severe allergy, contact us before ordering.":
+  "Nuestra cocina maneja alérgenos comunes. Cada producto indica lo que contiene, pero no podemos garantizar que esté libre de trazas de otros. Si tienes una alergia grave, contáctanos antes de hacer tu pedido."
+};
+const SHOP_DEFAULT = { bizName:"", tagline:"", email:"", phone:"", timezone:"America/New_York", leadHours:48, horizonDays:21, closedDates:"",
+  payment:"", disclaimer:Object.keys(DEFAULT_ES)[0], scriptUrl:"", adminKey:"", siteUrl:"",
+  pickup:{ slotMinutes:30, slotCap:3, spots:[] },
+  delivery:{ enabled:false, zips:"", fee:5, minimum:40, slotMinutes:60, slotCap:2, note:"", windows:[] } };
+const TZS = [["America/New_York","Eastern"],["America/Chicago","Central"],["America/Denver","Mountain"],["America/Phoenix","Arizona"],["America/Los_Angeles","Pacific"],["America/Anchorage","Alaska"],["Pacific/Honolulu","Hawaii"],["America/Puerto_Rico","Atlantic (Puerto Rico)"]];
+const DAYS = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+function shop(){ const d = S.settings.find(x=>x.id==="storefront") || {}; return { ...SHOP_DEFAULT, ...d, pickup:{ ...SHOP_DEFAULT.pickup, ...(d.pickup||{}) }, delivery:{ ...SHOP_DEFAULT.delivery, ...(d.delivery||{}) } }; }
+async function saveShop(p){ const { id:_x, ...cur } = shop(); await put("settings", "storefront", { ...cur, ...p, updatedAt:Date.now() }); }
+function spanishMap(){ const d = S.settings.find(x=>x.id==="spanish"); const m = new Map(Object.entries(DEFAULT_ES)); for (const p of (d && d.pairs)||[]) if (p && p.en && p.es) m.set(p.en, p.es); return m; }
+const menuDishes = () => S.dishes.filter(d=>d.listing && d.listing.onMenu).sort(byName);
+const rid = p => p + Math.random().toString(36).slice(2,8);
+const fmt12 = x => { const m = toMin(x), h = Math.floor(m/60); return `${(h+11)%12+1}:${pad2(m%60)} ${h<12?"AM":"PM"}`; };
+const winText = ws => (ws||[]).slice().sort((a,b)=>((a.day+6)%7)-((b.day+6)%7) || toMin(a.start)-toMin(b.start)).map(w=>`${DAYS[w.day].slice(0,3)} ${fmt12(w.start)}–${fmt12(w.end)}`).join(", ");
+/* time slots: same logic as the order page and the Apps Script */
+function pad2(n){ return (n<10?"0":"")+n; }
+function ymd(dt){ return dt.getUTCFullYear()+"-"+pad2(dt.getUTCMonth()+1)+"-"+pad2(dt.getUTCDate()); }
+function parseYmd(s){ const p=String(s).split("-").map(Number); return new Date(Date.UTC(p[0],p[1]-1,p[2])); }
+function addDays(s,n){ const d=parseYmd(s); d.setUTCDate(d.getUTCDate()+n); return ymd(d); }
+function toMin(x){ const p=String(x).split(":"); return (Number(p[0])||0)*60+(Number(p[1])||0); }
+function hm(m){ return pad2(Math.floor(m/60))+":"+pad2(m%60); }
+function openSlotsFor(windows, slot, sf, now){
+  const out=[], lead=(Number(sf.leadHours)||0)*60, horizon=Math.min(90,Math.max(1,Number(sf.horizonDays)||14)), closed=sf.closedDates||[];
+  if (!(slot>0)) return out;
+  for (let i=0;i<=horizon;i++){ const date=addDays(now.date,i); if (closed.indexOf(date)>=0) continue; const dow=parseYmd(date).getUTCDay(); let times=[];
+    (windows||[]).forEach(w=>{ if (Number(w.day)!==dow) return; const s=toMin(w.start), e=toMin(w.end); for (let x=s; x+slot<=e; x+=slot) if (i*1440+x-now.min>=lead) times.push(hm(x)); });
+    times=times.sort().filter((x,j,a)=>a.indexOf(x)===j); if (times.length) out.push({date, times}); }
+  return out;
+}
+function nowIn(tz){ try{ const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA",{timeZone:tz,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date()).map(x=>[x.type,x.value])); return { date:`${p.year}-${p.month}-${p.day}`, min:(Number(p.hour)%24)*60+Number(p.minute) }; }catch(_){ const d=new Date(); return { date:today(), min:d.getHours()*60+d.getMinutes() }; } }
+const closedList = s => String(s||"").split(/[\s,;]+/).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x));
+const zipList = s => String(s||"").split(/[\s,;]+/).filter(z=>/^\d{5}$/.test(z));
+function nextTimes(windows, slot){ const sh = shop(); const sl = openSlotsFor(windows, Number(slot), { leadHours:sh.leadHours, horizonDays:sh.horizonDays, closedDates:closedList(sh.closedDates) }, nowIn(sh.timezone)); return sl.slice(0,3).map(d=>`${fmtDate(d.date)} (${d.times.length} time${d.times.length>1?"s":""} from ${fmt12(d.times[0])})`).join(" · "); }
+
+/* every customer-facing string that gets a Spanish version */
+function shopStrings(){
+  const sh = shop(), out = [];
+  const add = s => { s = String(s||"").trim(); if (s && !out.includes(s)) out.push(s); };
+  add(sh.tagline); add(sh.payment); add(sh.disclaimer); if (sh.delivery.enabled) add(sh.delivery.note);
+  for (const sp of sh.pickup.spots) add(sp.note);
+  for (const d of menuDishes()){ add(d.name); add(d.category); add(d.listing.desc); add(d.listing.mayContain); for (const s of d.listing.sizes||[]) add(s.label); }
+  return out;
+}
+function buildStorefront(){
+  const sh = shop(), es = spanishMap(), warn = [];
+  const tr = s => { s = String(s||"").trim(); if (!s) return null; const v = es.get(s); return v ? { en:s, es:v } : { en:s }; };
+  const missing = shopStrings().filter(s=>!es.get(s));
+  const menu = menuDishes().map(d => {
+    const a = dishAllergens(d), l = d.listing;
+    const sizes = (l.sizes||[]).filter(s=>String(s.label||"").trim() && Number(s.price)>0).map(s=>({ id:s.id, label:tr(s.label), price:round(Number(s.price),2), serves:String(s.serves||"").trim(), cap:Number(s.cap)>0?Math.floor(Number(s.cap)):0 }));
+    if (!sizes.length){ warn.push(`${d.name} has no size with a price, so it's left off the menu.`); return null; }
+    if (a.unchecked.length) warn.push(`${d.name}: allergens not checked yet for ${a.unchecked.join(", ")}. Its warning may be incomplete.`);
+    return { id:d.id, name:tr(d.name), category:tr(d.category), desc:tr(l.desc), mayContain:tr(l.mayContain), allergens:a.list, allergensChecked:!a.unchecked.length, sizes };
+  }).filter(Boolean);
+  const spots = sh.pickup.spots.filter(s=>s.name && (s.windows||[]).length).map(s=>({ id:s.id, name:s.name, address:s.address||"", note:tr(s.note), windows:s.windows }));
+  const zips = zipList(sh.delivery.zips);
+  const delOn = !!(sh.delivery.enabled && zips.length && (sh.delivery.windows||[]).length);
+  if (sh.delivery.enabled && !delOn) warn.push("Delivery is switched on but needs at least one ZIP code and one time window, so it's left off.");
+  if (!menu.length) warn.push("No dishes are on the menu yet. Open a dish's listing and tick “Show on the order page”.");
+  if (!spots.length && !delOn) warn.push("Add a pickup spot with times, or set up delivery, so customers can choose when to get their order.");
+  if (!sh.bizName) warn.push("Add your bakery's name under Shop details.");
+  if (!sh.email) warn.push("Add your email under Shop details. Receipts are sent from your Gmail, and replies come to this address.");
+  if (!safeUrl(sh.scriptUrl)) warn.push("No Apps Script address yet, so the page runs as a preview and won't send orders.");
+  const json = { version:1, generatedAt:new Date().toISOString(),
+    business:{ name: sh.bizName || "Bakery", tagline:tr(sh.tagline), email:sh.email, phone:sh.phone },
+    timezone:sh.timezone, leadHours:Number(sh.leadHours)||0, horizonDays:Number(sh.horizonDays)||14, closedDates:closedList(sh.closedDates),
+    scriptUrl:safeUrl(sh.scriptUrl), payment:tr(sh.payment), disclaimer:tr(sh.disclaimer),
+    pickup:{ slotMinutes:Number(sh.pickup.slotMinutes)||30, slotCap:Number(sh.pickup.slotCap)||0, spots },
+    delivery: delOn ? { enabled:true, zips, fee:round(Number(sh.delivery.fee)||0,2), minimum:round(Number(sh.delivery.minimum)||0,2), slotMinutes:Number(sh.delivery.slotMinutes)||60, slotCap:Number(sh.delivery.slotCap)||0, note:tr(sh.delivery.note), windows:sh.delivery.windows } : { enabled:false },
+    menu };
+  return { json, warn, missing };
+}
+
+/* ---------- storefront: view ---------- */
+function vShop(){
+  const sh = shop(), tab = S.ui.shopTab;
+  const unchecked = S.ingredients.filter(i=>!i.allergensSet).length, onMenu = menuDishes().length;
+  const head = `<div class="head"><div><h1>Storefront</h1><p>Your customer order page: what's on the menu, where and when people can get it, and the orders that come in from it.</p></div>
+    <div class="row"><button class="btn" data-act="syncWeb" ${S.ui.syncing?"disabled":""}>${S.ui.syncing?`<span class="spin"></span> Syncing…`:"Sync web orders"}</button><button class="btn primary" data-act="exportShop">Export menu file</button></div></div>`;
+  const steps = [
+    [S.ingredients.length>0 && !unchecked, "Check allergens", S.ingredients.length ? (unchecked?`${unchecked} pantry item${unchecked>1?"s":""} not checked`:"All pantry items checked") : "Add pantry items first", `data-act="reviewAlg"`],
+    [onMenu>0, "Put dishes on the menu", `${onMenu} of ${S.dishes.length} dishes listed`, `data-act="shopTab" data-v="menu"`],
+    [sh.pickup.spots.length>0 || sh.delivery.enabled, "Set pickup spots and times", sh.pickup.spots.length?`${sh.pickup.spots.length} spot${sh.pickup.spots.length>1?"s":""}`:"None yet", `data-act="shopTab" data-v="where"`],
+    [!!(sh.bizName && sh.email && sh.payment), "Fill in shop details", "Name, email for receipts, how to pay", `data-act="editShop"`],
+    [!!(safeUrl(sh.scriptUrl) && sh.adminKey), "Connect the Google Sheet", "Steps in bake-order/README.md", `data-act="shopTab" data-v="web"`]];
+  const allDone = steps.every(s=>s[0]);
+  const check = allDone ? "" : `<section class="panel"><div class="panel-h"><h2>Getting the order page ready</h2><span class="muted" style="font-size:.85rem">${steps.filter(s=>s[0]).length} of ${steps.length} done</span></div>
+    <div class="shopsteps">${steps.map((s,i)=>`<button class="shopstep ${s[0]?"done":""}" ${s[3]}><span class="n">${s[0]?"✓":i+1}</span><span><b>${s[1]}</b><span class="muted">${esc(s[2])}</span></span></button>`).join("")}</div></section>`;
+  const tabs = [["menu","Menu"],["where","Pickup & delivery"],["spanish","Spanish"],["details","Shop details"],["web","Web orders"]];
+  const tb = `<div class="tabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" data-act="shopTab" data-v="${k}" aria-selected="${tab===k}">${l}</button>`).join("")}</div>`;
+  const body = tab==="where" ? vShopWhere(sh) : tab==="spanish" ? vShopSpanish() : tab==="details" ? vShopDetails(sh) : tab==="web" ? vShopWeb(sh) : vShopMenu(unchecked);
+  return head + check + tb + body;
+}
+function vShopMenu(unchecked){
+  if (!S.dishes.length) return `<div class="empty"><h3>No dishes yet</h3><p>Spec a dish first, then list it here with its sizes and prices.</p><a class="btn" href="#dishes">Go to dishes</a></div>`;
+  const warn = unchecked ? `<div class="warnbox row" style="justify-content:space-between">${unchecked} pantry item${unchecked>1?"s haven't":" hasn't"} been checked for allergens, so warnings on the order page may be incomplete.<button class="btn sm" data-act="reviewAlg">Check allergens</button></div>` : "";
+  const rows = [...S.dishes].sort(byName).map(d => { const l = d.listing||{}, a = dishAllergens(d);
+    const sizes = (l.sizes||[]).filter(s=>s.label);
+    return `<tr><td><b>${esc(d.name)}</b><div class="muted" style="font-size:.76rem">${esc([d.category, d.pan].filter(Boolean).join(" · "))}</div></td>
+      <td>${sizes.length ? sizes.map(s=>`${esc(s.label)} <span class="num">${Number(s.price)?money(s.price):"no price"}</span>${Number(s.cap)?` <span class="muted">· ${Number(s.cap)}/wk</span>`:""}`).join("<br>") : `<span class="muted">No sizes yet</span>`}</td>
+      <td>${algChips(a.list) || `<span class="muted">None found</span>`}${a.unchecked.length?` <span class="chip" title="${esc(a.unchecked.join(", "))}">${a.unchecked.length} not checked</span>`:""}</td>
+      <td><button class="chip ${l.onMenu?"good":""}" style="border:0;cursor:pointer" data-act="toggleMenu" data-id="${esc(d.id)}" title="Click to ${l.onMenu?"hide it from":"show it on"} the order page">${l.onMenu?"On the menu":"Hidden"}</button></td>
+      <td class="r"><button class="btn sm" data-act="editListing" data-id="${esc(d.id)}">Edit listing</button></td></tr>`; }).join("");
+  return warn + `<div class="panel" style="padding:6px 8px"><div class="tbl-wrap"><table><thead><tr><th>Dish</th><th>Sizes & prices</th><th>Allergens</th><th>Order page</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div>
+    <p class="muted" style="font-size:.85rem">After changing anything here, export the menu file again and replace storefront.json on your order site.</p>`;
+}
+function vShopWhere(sh){
+  const timing = `<div class="panel"><div class="panel-h"><h2>Ordering window</h2><button class="btn sm" data-act="editTiming">Edit</button></div>
+    <div class="list"><div class="li"><span>Notice needed</span><span class="num">${Number(sh.leadHours)} hours</span></div><div class="li"><span>Customers can book up to</span><span class="num">${Number(sh.horizonDays)} days ahead</span></div>
+    <div class="li"><span>Pickup slots</span><span class="num">${Number(sh.pickup.slotMinutes)} min · ${Number(sh.pickup.slotCap)||"no"} limit per slot</span></div><div class="li"><span>Closed dates</span><span class="num muted">${closedList(sh.closedDates).map(fmtDate).join(", ")||"none"}</span></div></div></div>`;
+  const spots = `<div class="panel"><div class="panel-h"><h2>Pickup spots</h2><button class="btn sm primary" data-act="newSpot">Add spot</button></div>
+    ${sh.pickup.spots.length ? `<div class="list">${sh.pickup.spots.map(s=>`<div class="li" style="align-items:flex-start"><div style="min-width:0"><b>${esc(s.name)}</b><div class="muted" style="font-size:.84rem">${esc(s.address||"")}</div><div style="font-size:.84rem">${esc(winText(s.windows))||`<span class="chip warn">no times</span>`}</div>${(s.windows||[]).length?`<div class="muted" style="font-size:.78rem">Next: ${esc(nextTimes(s.windows, sh.pickup.slotMinutes)||"nothing in range")}</div>`:""}</div><button class="btn sm ghost" data-act="editSpot" data-id="${esc(s.id)}">Edit</button></div>`).join("")}</div>`
+      : `<p class="muted">Add the places customers can collect from, like your building's lobby or a nearby café, with the days and hours you'll be there.</p>`}</div>`;
+  const dl = sh.delivery, zips = zipList(dl.zips);
+  const del = `<div class="panel"><div class="panel-h"><h2>Delivery</h2><button class="btn sm" data-act="editDelivery">${dl.enabled?"Edit":"Set up"}</button></div>
+    ${dl.enabled ? `<div class="list"><div class="li"><span>ZIP codes</span><span class="num">${esc(zips.join(", ")||"none")}</span></div><div class="li"><span>Fee · minimum</span><span class="num">${money(dl.fee)} · ${money(dl.minimum)}</span></div>
+      <div class="li"><span>Times</span><span>${esc(winText(dl.windows))||`<span class="chip warn">none</span>`}</span></div><div class="li"><span>Slots</span><span class="num">${Number(dl.slotMinutes)} min · ${Number(dl.slotCap)||"no"} limit</span></div></div>`
+      : `<p class="muted">Off. Customers only see pickup. Turn it on when you're ready, with the ZIP codes you'll drive to, a fee and a minimum order.</p>`}</div>`;
+  return `<section class="grid2"><div style="display:flex;flex-direction:column;gap:16px">${spots}${del}</div>${timing}</section>`;
+}
+function vShopSpanish(){
+  const list = shopStrings(), es = spanishMap(), dr = S.ui.esDraft;
+  if (!list.length) return `<p class="muted">Customer-facing text shows up here once dishes are on the menu and shop details are filled in.</p>`;
+  const missing = list.filter(s=>!(dr[s] ?? es.get(s))).length;
+  return `<div class="row" style="justify-content:space-between"><p class="muted" style="max-width:70ch">Everything a customer reads on the order page, with its Spanish version. Pickup spot names and addresses stay as you typed them.</p>
+    <div class="row"><button class="btn" data-act="translateEs" ${S.ui.translating?"disabled":""}>${S.ui.translating?`<span class="spin"></span> Translating…`:`Translate ${missing?missing+" missing":"all again"} with Claude`}</button><button class="btn primary" data-act="saveEs" ${Object.keys(dr).length?"":"disabled"}>Save Spanish</button></div></div>
+    <div class="panel" style="padding:6px 8px"><div class="tbl-wrap"><table><thead><tr><th style="width:45%">English</th><th>Español</th></tr></thead><tbody>
+    ${list.map((s,i)=>{ const v = dr[s] ?? es.get(s) ?? ""; return `<tr><td>${esc(s)}</td><td><textarea class="esbox" id="es_${i}" data-es="${i}" rows="${s.length>80?3:1}" aria-label="Spanish for: ${esc(s.slice(0,60))}">${esc(v)}</textarea>${v?"":`<span class="chip warn">missing</span>`}</td></tr>`; }).join("")}
+    </tbody></table></div></div>`;
+}
+function vShopDetails(sh){
+  const row = (k, v) => `<div class="li" style="align-items:flex-start"><span class="muted" style="flex:none;width:170px">${k}</span><span style="text-align:right;white-space:pre-wrap;min-width:0;overflow-wrap:anywhere">${v}</span></div>`;
+  return `<section class="grid2"><div class="panel"><div class="panel-h"><h2>Shop details</h2><button class="btn sm primary" data-act="editShop">Edit</button></div><div class="list">
+    ${row("Bakery name", esc(sh.bizName)||`<span class="chip warn">missing</span>`)}${row("Tagline", esc(sh.tagline)||"—")}${row("Email for receipts", esc(sh.email)||`<span class="chip warn">missing</span>`)}
+    ${row("Phone", esc(sh.phone)||"—")}${row("How to pay", esc(sh.payment)||`<span class="chip warn">missing</span>`)}${row("Allergy note", esc(sh.disclaimer)||"—")}${row("Time zone", esc((TZS.find(t=>t[0]===sh.timezone)||[0,sh.timezone])[1]))}</div></div>
+    <div class="panel"><div class="panel-h"><h2>Order site connection</h2><button class="btn sm" data-act="editShop">Edit</button></div><div class="list">
+    ${row("Order page address", sh.siteUrl?`<span class="mono">${esc(sh.siteUrl)}</span>`:"—")}${row("Apps Script address", sh.scriptUrl?`<span class="mono">${esc(sh.scriptUrl.slice(0,48))}…</span>`:`<span class="chip warn">not connected</span>`)}
+    ${row("Admin key", sh.adminKey?`<span class="mono">••••${esc(sh.adminKey.slice(-4))}</span>`:`<span class="chip warn">missing</span>`)}</div>
+    <p class="muted" style="font-size:.84rem;margin-top:10px">Your name, tagline, email, phone and payment details appear on the public order page. The admin key stays here and is never put in the menu file.</p></div></section>`;
+}
+function vShopWeb(sh){
+  const web = S.orders.filter(o=>o.source==="web").sort((a,b)=>String(b.date).localeCompare(String(a.date)) || String(b.webId).localeCompare(String(a.webId)));
+  const ready = safeUrl(sh.scriptUrl) && sh.adminKey;
+  const intro = `<div class="panel"><div class="panel-h"><h2>Bring orders in from the Google Sheet</h2><div class="row"><button class="btn sm" data-act="pasteWeb">Paste orders</button><button class="btn sm primary" data-act="syncWeb" ${S.ui.syncing?"disabled":""}>${S.ui.syncing?"Syncing…":"Sync with Claude's browser"}</button></div></div>
+    <p class="muted">Orders land in your Google Sheet the moment a customer places them, and you get an email. Sync copies new ones into Bake Ledger so they count toward sales and profit. Orders already here are skipped, and orders cancelled in the sheet aren't added.</p>
+    ${ready ? `<p class="muted" style="margin-top:6px;font-size:.85rem">Last synced: ${sh.lastSync?new Date(sh.lastSync).toLocaleString():"never"}</p>` : `<div class="warnbox" style="margin-top:10px">Add your Apps Script address and admin key under Shop details first. The steps are in bake-order/README.md.</div>`}</div>`;
+  if (!web.length) return intro + `<p class="muted">No web orders yet.</p>`;
+  return intro + `<div class="panel" style="padding:6px 8px"><div class="tbl-wrap"><table><thead><tr><th>Handoff</th><th>Customer</th><th>Items</th><th class="r">Total</th><th>Sheet status</th><th></th></tr></thead><tbody>
+    ${web.map(o=>{ const f = o.fulfillment||{}; return `<tr><td class="num" style="white-space:nowrap">${fmtDate(o.date)}${f.time?`<div class="muted" style="font-size:.76rem">${fmt12(f.time)}</div>`:""}</td><td><b>${esc(o.customer)}</b><div class="muted" style="font-size:.76rem">${esc(o.webId)} · ${f.method==="delivery"?`Delivery ${esc(f.zip||"")}`:`Pickup · ${esc(f.spot||"")}`}</div></td>
+      <td>${(o.lines||[]).map(l=>`${round(l.qty,2)}× ${esc(l.name)}`).join("<br>")}</td><td class="r num">${money(o.total)}</td><td><span class="chip ${/cancel/i.test(o.webStatus)?"bad":/paid|done/i.test(o.webStatus)?"good":""}">${esc(o.webStatus||"New")}</span></td><td class="r"><button class="btn sm ghost" data-act="editOrder" data-id="${esc(o.id)}">Details</button></td></tr>`; }).join("")}
+    </tbody></table></div></div>`;
+}
+
+/* ---------- storefront: forms ---------- */
+function sizeRow(s){ s = s || {}; return `<div class="sz" data-size data-id="${esc(s.id||"")}"><div class="fg">
+  <label class="f"><span>Size name</span><input name="sl" value="${esc(s.label||"")}" placeholder="Full tray (9×13 in)"></label>
+  <label class="f"><span>Recipe batches</span><input name="sb" type="number" step="any" min="0" value="${esc(s.scale ?? 1)}" title="1 is the full recipe, 0.5 a half batch"></label>
+  <label class="f"><span>Serves</span><input name="ss" value="${esc(s.serves||"")}" placeholder="12–15"></label>
+  <label class="f"><span>Price ($)</span><input name="sp" type="number" step="0.01" min="0" value="${esc(s.price||"")}"></label>
+  <label class="f"><span>Weekly limit</span><input name="sc" type="number" step="1" min="0" value="${esc(s.cap||"")}" placeholder="No limit"></label></div>
+  <div class="row" style="justify-content:space-between;margin-top:6px"><span class="muted sz-cost" style="font-size:.84rem"></span><button type="button" class="btn sm ghost danger" data-act="rmSize">Remove size</button></div></div>`; }
+function listingForm(d){
+  const l = d.listing || {};
+  const sizes = (l.sizes && l.sizes.length) ? l.sizes : [{ label: d.pan ? `Full tray (${d.pan})` : "Whole", scale:1, serves: Number(d.portions)>1 ? String(d.portions) : "", price: Number(d.price) ? round(d.price*(Number(d.portions)||1),2) : "" }];
+  const base = dishAllergens(d, false);
+  openModal({ title:`Menu listing · ${d.name}`,
+    body:`<label class="check"><input type="checkbox" id="l_on" name="onMenu" ${l.onMenu||!d.listing?"checked":""}> Show on the order page</label>
+      <label class="f"><span>Description for customers</span><textarea id="l_desc" name="desc" style="min-height:70px" placeholder="Espresso-soaked ladyfingers layered with whipped mascarpone and cocoa.">${esc(l.desc||"")}</textarea></label>
+      <div><div class="label" style="margin-bottom:8px">Sizes</div><div class="lines" id="sizes">${sizes.map(sizeRow).join("")}</div>
+        <div class="row" style="margin-top:8px"><button type="button" class="btn sm" data-act="addSize">Add size</button><span class="muted" style="font-size:.82rem">“Recipe batches” scales this dish's recipe: 0.5 is a half tray. Cost comes from it.</span></div></div>
+      <div class="note" style="white-space:normal"><b>Allergens from the ingredients:</b> ${algChips(base.list) || "none found"}${base.unchecked.length?`<div class="warnbox" style="margin-top:8px">Not checked yet: ${esc(base.unchecked.join(", "))}. <button type="button" class="btn sm" data-act="reviewAlg">Check allergens</button></div>`:""}</div>
+      <div class="f"><span>Also contains (things not in the ingredient list, like the coffee for dipping)</span>${algPicker("extra", (l.extra||[]).filter(k=>!base.list.includes(k)))}</div>
+      <label class="f"><span>May contain (shared equipment, toppings that vary)</span><input id="l_may" name="mayContain" value="${esc(l.mayContain||"")}" placeholder="Tree nuts (made on shared equipment)"></label>`,
+    submit:"Save listing",
+    onSubmit: async fd => {
+      const rows = [...document.querySelectorAll("#sizes [data-size]")].map(r=>({ id:r.dataset.id || rid("s"), label:r.querySelector("[name=sl]").value.trim(), scale:parseFloat(r.querySelector("[name=sb]").value), serves:r.querySelector("[name=ss]").value.trim(), price:parseFloat(r.querySelector("[name=sp]").value), cap:parseInt(r.querySelector("[name=sc]").value,10) })).filter(r=>r.label);
+      for (const r of rows){ if (!(r.price>0)){ modalErr(`Give “${r.label}” a price.`); return false; } if (!(r.scale>0)){ modalErr(`Set how many recipe batches “${r.label}” uses (1 for a full batch).`); return false; } }
+      const onMenu = !!fd.get("onMenu");
+      if (onMenu && !rows.length){ modalErr("Add at least one size with a price to show this dish on the order page."); return false; }
+      const sizesOut = rows.map(r=>({ id:r.id, label:r.label, scale:round(r.scale,4), serves:r.serves, price:round(r.price,2), cap: r.cap>0 ? r.cap : 0 }));
+      await patch("dishes", d.id, { listing:{ onMenu, desc:val(fd,"desc"), mayContain:val(fd,"mayContain"), extra: fd.getAll("extra"), sizes:sizesOut }, updatedAt:Date.now() });
+      toast(onMenu ? `${d.name} is on the menu. Export the menu file to publish it.` : "Listing saved");
+    }});
+  const c = dishCost(d);
+  const upd = () => document.querySelectorAll("#sizes [data-size]").forEach(r=>{ const k = parseFloat(r.querySelector("[name=sb]").value)||0, p = parseFloat(r.querySelector("[name=sp]").value)||0, cost = c.total*k;
+    r.querySelector(".sz-cost").innerHTML = k ? `Cost <b class="num">${money(cost)}</b>${p?` · profit <b class="num" style="color:${p-cost<0?"var(--bad)":"var(--good)"}">${money(p-cost)}</b> · ${pct((p-cost)/p)} margin`:""}${c.missing.length?` · leaves out ${c.missing.length} unpriced ingredient${c.missing.length>1?"s":""}`:""}` : ""; });
+  $("#sizes").addEventListener("input", upd); listingForm._upd = upd; upd();
+}
+function winRow(w){ w = w || { day:6, start:"10:00", end:"13:00" }; return `<div class="lr w" data-win><select name="wd" aria-label="Day">${DAYS.map((n,i)=>`<option value="${i}" ${Number(w.day)===i?"selected":""}>${n}</option>`).join("")}</select><input name="ws" type="time" value="${esc(w.start)}" aria-label="From"><input name="we" type="time" value="${esc(w.end)}" aria-label="Until"><button type="button" class="x" data-act="rmWin" aria-label="Remove">×</button></div>`; }
+function readWins(){ const out = []; for (const r of document.querySelectorAll("#wins [data-win]")){ const w = { day:Number(r.querySelector("[name=wd]").value), start:r.querySelector("[name=ws]").value, end:r.querySelector("[name=we]").value }; if (!w.start || !w.end) continue; if (toMin(w.end) <= toMin(w.start)) throw new Error(`${DAYS[w.day]}: the end time has to be after the start time.`); out.push(w); } return out; }
+const winsBlock = (ws, hint) => `<div><div class="label" style="margin-bottom:8px">Days and hours</div><div class="lines" id="wins">${(ws&&ws.length?ws:[null]).map(winRow).join("")}</div><div class="row" style="margin-top:8px"><button type="button" class="btn sm" data-act="addWin">Add hours</button><span class="muted" style="font-size:.82rem">${hint}</span></div></div>`;
+function spotForm(sp){
+  const sh = shop(); sp = sp || {};
+  openModal({ title: sp.id ? `Edit ${sp.name}` : "Add pickup spot",
+    body:`<div class="fg"><label class="f"><span>Name customers see</span><input id="p_n" name="name" value="${esc(sp.name||"")}" placeholder="Bushwick (my building)"></label><label class="f"><span>Address</span><input id="p_a" name="address" value="${esc(sp.address||"")}" placeholder="123 Knickerbocker Ave, Brooklyn"></label></div>
+      <label class="f"><span>Note for customers (optional)</span><input id="p_no" name="note" value="${esc(sp.note||"")}" placeholder="Text me when you're outside and I'll bring it down."></label>
+      ${winsBlock(sp.windows, `Split into ${Number(sh.pickup.slotMinutes)}-minute slots. Change slot length under Ordering window.`)}`,
+    left: sp.id ? delBtn("delSpot") : "",
+    onSubmit: async fd => { const name = val(fd,"name"); if (!name){ modalErr("Name the spot."); return false; }
+      const windows = readWins(); if (!windows.length){ modalErr("Add at least one day and time range."); return false; }
+      const one = { id: sp.id || rid("p"), name, address:val(fd,"address"), note:val(fd,"note"), windows };
+      const spots = sp.id ? sh.pickup.spots.map(x=>x.id===sp.id?one:x) : [...sh.pickup.spots, one];
+      await saveShop({ pickup:{ ...sh.pickup, spots } }); toast("Pickup spot saved"); } });
+  $("#modalBody").dataset.id = sp.id || "";
+}
+function deliveryForm(){
+  const sh = shop(), dl = sh.delivery;
+  openModal({ title:"Delivery",
+    body:`<label class="check"><input type="checkbox" id="v_on" name="enabled" ${dl.enabled?"checked":""}> Offer delivery</label>
+      <label class="f"><span>ZIP codes you deliver to</span><input id="v_z" name="zips" value="${esc(dl.zips||"")}" placeholder="11237, 11206, 11221"></label>
+      <div class="fg"><label class="f"><span>Delivery fee ($)</span><input id="v_f" name="fee" type="number" step="0.01" min="0" value="${esc(dl.fee)}"></label><label class="f"><span>Minimum order ($)</span><input id="v_m" name="minimum" type="number" step="0.01" min="0" value="${esc(dl.minimum)}"></label>
+      <label class="f"><span>Slot length (min)</span><input id="v_s" name="slotMinutes" type="number" step="5" min="15" value="${esc(dl.slotMinutes)}"></label><label class="f"><span>Deliveries per slot</span><input id="v_c" name="slotCap" type="number" step="1" min="0" value="${esc(dl.slotCap)}" placeholder="0 = no limit"></label></div>
+      ${winsBlock(dl.windows, "When you're out delivering.")}
+      <label class="f"><span>Note for customers (optional)</span><input id="v_n" name="note" value="${esc(dl.note||"")}" placeholder="I'll text you when I'm 10 minutes away."></label>`,
+    onSubmit: async fd => { const enabled = !!fd.get("enabled"), zips = zipList(val(fd,"zips")), windows = readWins();
+      if (enabled && !zips.length){ modalErr("Add at least one 5-digit ZIP code."); return false; }
+      if (enabled && !windows.length){ modalErr("Add the days and hours you deliver."); return false; }
+      await saveShop({ delivery:{ enabled, zips:zips.join(", "), fee:num(fd,"fee"), minimum:num(fd,"minimum"), slotMinutes:Math.max(15,num(fd,"slotMinutes")||60), slotCap:Math.max(0,Math.floor(num(fd,"slotCap"))), note:val(fd,"note"), windows } }); toast("Delivery saved"); } });
+}
+function timingForm(){
+  const sh = shop();
+  openModal({ title:"Ordering window",
+    body:`<div class="fg"><label class="f"><span>Notice needed (hours)</span><input id="t_l" name="leadHours" type="number" step="1" min="0" value="${esc(sh.leadHours)}"></label><label class="f"><span>Book up to (days ahead)</span><input id="t_h" name="horizonDays" type="number" step="1" min="1" max="90" value="${esc(sh.horizonDays)}"></label></div>
+      <div class="fg"><label class="f"><span>Pickup slot length (min)</span><input id="t_s" name="slotMinutes" type="number" step="5" min="10" value="${esc(sh.pickup.slotMinutes)}"></label><label class="f"><span>Pickups per slot</span><input id="t_c" name="slotCap" type="number" step="1" min="0" value="${esc(sh.pickup.slotCap)}" placeholder="0 = no limit"></label></div>
+      <label class="f"><span>Closed dates (YYYY-MM-DD, separated by commas)</span><input id="t_x" name="closedDates" class="mono" value="${esc(sh.closedDates||"")}" placeholder="2026-12-25, 2027-01-01"></label>
+      <p class="muted" style="font-size:.84rem">A 48-hour notice on a Thursday 9 AM means the first slot customers see is Saturday 9 AM. Weekly limits on sizes reset each Monday.</p>`,
+    onSubmit: async fd => { await saveShop({ leadHours:Math.max(0,Math.floor(num(fd,"leadHours"))), horizonDays:Math.min(90,Math.max(1,Math.floor(num(fd,"horizonDays"))||14)), closedDates:closedList(val(fd,"closedDates")).join(", "),
+      pickup:{ ...sh.pickup, slotMinutes:Math.max(10,Math.floor(num(fd,"slotMinutes"))||30), slotCap:Math.max(0,Math.floor(num(fd,"slotCap"))) } }); toast("Saved"); } });
+}
+function shopForm(){
+  const sh = shop();
+  openModal({ title:"Shop details",
+    body:`<div class="fg"><label class="f"><span>Bakery name</span><input id="h_n" name="bizName" value="${esc(sh.bizName)}" placeholder="Ray's Bakes"></label><label class="f"><span>Time zone</span><select id="h_tz" name="timezone">${TZS.map(([k,l])=>`<option value="${k}" ${k===sh.timezone?"selected":""}>${l}</option>`).join("")}</select></label></div>
+      <label class="f"><span>Tagline</span><input id="h_t" name="tagline" value="${esc(sh.tagline)}" placeholder="Small-batch desserts, baked to order in Brooklyn."></label>
+      <div class="fg"><label class="f"><span>Your email (receipts reply here)</span><input id="h_e" name="email" type="email" value="${esc(sh.email)}"></label><label class="f"><span>Phone shown to customers (optional)</span><input id="h_p" name="phone" type="tel" value="${esc(sh.phone)}"></label></div>
+      <label class="f"><span>How to pay (shown on the page and the receipt)</span><textarea id="h_pay" name="payment" style="min-height:70px" placeholder="Pay at pickup or delivery: cash, Zelle (555-555-0100) or Venmo (@your-handle).">${esc(sh.payment)}</textarea></label>
+      <label class="f"><span>Allergy note</span><textarea id="h_d" name="disclaimer" style="min-height:70px">${esc(sh.disclaimer)}</textarea></label>
+      <details class="helper" ${sh.scriptUrl?"":"open"}><summary>Order site connection</summary><div style="display:flex;flex-direction:column;gap:12px">
+        <label class="f"><span>Order page address</span><input id="h_site" name="siteUrl" class="mono" value="${esc(sh.siteUrl)}" placeholder="https://your-name.github.io/bake-order/"></label>
+        <label class="f"><span>Apps Script web app address</span><input id="h_s" name="scriptUrl" class="mono" value="${esc(sh.scriptUrl)}" placeholder="https://script.google.com/macros/s/…/exec"></label>
+        <label class="f"><span>Admin key (from setup() in Apps Script)</span><input id="h_k" name="adminKey" class="mono" value="${esc(sh.adminKey)}" autocomplete="off"></label></div></details>`,
+    onSubmit: async fd => { const s = val(fd,"scriptUrl"), site = val(fd,"siteUrl"), email = val(fd,"email");
+      if (s && !/^https:\/\/script\.google(usercontent)?\.com\//.test(s)){ modalErr("The Apps Script address starts with https://script.google.com/macros/s/ and ends in /exec."); return false; }
+      if (site && !safeUrl(site)){ modalErr("The order page address must start with https://"); return false; }
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)){ modalErr("That email doesn't look right."); return false; }
+      await saveShop({ bizName:val(fd,"bizName"), timezone:val(fd,"timezone")||"America/New_York", tagline:val(fd,"tagline"), email, phone:val(fd,"phone"), payment:val(fd,"payment"), disclaimer:val(fd,"disclaimer"), siteUrl:site, scriptUrl:s, adminKey:val(fd,"adminKey") });
+      toast("Shop details saved"); } });
+}
+function exportForm(){
+  const { json, warn, missing } = buildStorefront();
+  const txt = JSON.stringify(json, null, 2);
+  const nSizes = json.menu.reduce((s,d)=>s+d.sizes.length,0);
+  openModal({ title:"Export the menu file",
+    body:`<p class="muted">storefront.json holds your menu, prices, allergens, pickup spots and hours. Replace the one next to index.html on your order site, and the page and the Google Sheet use it within a few minutes.</p>
+      <div class="okbox">${json.menu.length} dish${json.menu.length===1?"":"es"} in ${nSizes} size${nSizes===1?"":"s"} · ${json.pickup.spots.length} pickup spot${json.pickup.spots.length===1?"":"s"} · delivery ${json.delivery.enabled?"on":"off"}</div>
+      ${missing.length?`<div class="warnbox">${missing.length} piece${missing.length>1?"s":""} of customer text ${missing.length>1?"have":"has"} no Spanish yet, so Spanish readers see English there. <button type="button" class="btn sm" data-act="goSpanish">Translate</button></div>`:""}
+      ${warn.map(w=>`<div class="warnbox">${esc(w)}</div>`).join("")}
+      <label class="f"><span>File contents (if the download doesn't work, copy this into a file named storefront.json)</span><textarea id="sfJson" class="mono" readonly style="min-height:160px;font-size:.76rem">${esc(txt)}</textarea></label>`,
+    submit:"Download storefront.json",
+    onSubmit: async () => { const dl = await use("downloads");
+      if (!dl){ modalErr("Downloads aren't available here. Copy the text above into a file named storefront.json."); return false; }
+      try{ await dl.save({ filename:"storefront.json", data:txt }); }catch(e){ modalErr(e && e.code==="declined" ? "Download cancelled." : "Couldn't save the file here. Copy the text above instead."); return false; }
+      await saveShop({ exportedAt:Date.now() }); toast("Saved storefront.json. Upload it to your order site."); } });
+}
+async function translateEs(){
+  if (!SCOUT.sample){ toast("Translating needs Claude, which isn't available in this view."); return; }
+  const es = spanishMap(), dr = S.ui.esDraft, list = shopStrings();
+  let todo = list.filter(s=>!(dr[s] ?? es.get(s))); if (!todo.length) todo = list;
+  S.ui.translating = true; render();
+  try{
+    const r = await SCOUT.sample.json(`Translate each English string from a home bakery's online order page into friendly, natural Latin American Spanish, as used in the US (use "tú"). Keep dish names recognizable (e.g. "Tiramisu" → "Tiramisú"), keep pan sizes like 9×13 in and numbers unchanged, keep phone numbers, @handles and app names (Zelle, Venmo, Cash App) exactly as written.
+Reply with ONLY a JSON array of strings, same length and order as the input.
+INPUT:
+${JSON.stringify(todo)}`);
+    if (!Array.isArray(r) || r.length!==todo.length) throw { code:"invalid_json" };
+    todo.forEach((s,i)=>{ if (typeof r[i]==="string" && r[i].trim()) dr[s] = r[i].trim(); });
+    toast("Translated. Read them over, then save.");
+  }catch(e){ toast(({not_granted:"Claude access wasn't allowed.", rate_limited:"Too many requests. Try again in a minute.", invalid_json:"Couldn't read the translation. Try again."})[e && e.code] || "Couldn't translate just now."); }
+  S.ui.translating = false; render();
+}
+async function saveEs(){
+  const d = S.settings.find(x=>x.id==="spanish"); const m = new Map(((d && d.pairs)||[]).filter(p=>p && p.en).map(p=>[p.en, p.es||""]));
+  for (const [k,v] of Object.entries(S.ui.esDraft)) m.set(k, String(v).trim());
+  try{ await put("settings", "spanish", { pairs:[...m].filter(([,v])=>v).map(([en,es])=>({ en, es })), updatedAt:Date.now() }); S.ui.esDraft = {}; toast("Spanish saved"); render(); }catch(e){ toast(errText(e)); }
+}
+
+/* ---------- storefront: web orders ---------- */
+const str = (v, n) => String(v ?? "").slice(0, n);
+const num0 = v => { const x = Number(v); return isFinite(x) && x>0 ? x : 0; };
+function parseWebOrders(text){
+  text = String(text||"").replace(/\n?Tab Context:[\s\S]*$/,"");
+  const a = text.indexOf("{"), b = text.lastIndexOf("}");
+  if (a<0 || b<a) throw new Error("No order data found. Copy everything on the page that opens from the orders link.");
+  let j; try{ j = JSON.parse(text.slice(a, b+1)); }catch(_){ throw new Error("That text isn't complete order data. Copy the whole page and try again."); }
+  if (j.ok===false) throw new Error(j.error==="key" ? "The admin key doesn't match. Copy it again from the Apps Script log into Shop details." : "The order sheet answered with an error.");
+  if (!Array.isArray(j.orders)) throw new Error("No order list in that data.");
+  return j.orders;
+}
+async function importWebOrders(list){
+  const seen = new Set(S.orders.filter(o=>o.webId).map(o=>o.webId)); let added = 0, cancelled = 0, updated = 0;
+  for (const w of list.slice(0,500)){
+    const id = str(w && w.id, 20); if (!/^BL-\d+$/.test(id)) continue;
+    const status = str(w.status||"New", 20);
+    const existing = S.orders.find(o=>o.webId===id);
+    if (existing){ if (existing.webStatus!==status){ await patch("orders", existing.id, { webStatus:status, ...(/paid|done/i.test(status)?{ paid:true }:{}) }); updated++; } continue; }
+    if (seen.has(id)) continue;
+    if (/cancel/i.test(status)){ cancelled++; continue; }
+    const lines = (Array.isArray(w.items)?w.items:[]).slice(0,30).map(it=>{ const d = dishById(it.dishId); const sz = d && d.listing && (d.listing.sizes||[]).find(s=>s.id===it.sizeId);
+      return { dish: d ? d.id : null, name:`${str(it.name,80)}${it.size?` · ${str(it.size,60)}`:""}`, qty:num0(it.qty), price:num0(it.price), unitCost: d && sz ? round(dishCost(d).total*(Number(sz.scale)||1),4) : 0 }; }).filter(l=>l.qty>0);
+    const fee = num0(w.fee), total = round(num0(w.total) || lines.reduce((s,l)=>s+l.qty*l.price,0)+fee, 2);
+    await put("orders", null, { date: /^\d{4}-\d{2}-\d{2}$/.test(w.date) ? w.date : today(), customer:str(w.name,80), payment:"", paid:/paid|done/i.test(status), notes:str(w.notes,1000),
+      lines, total, fee, cost: round(lines.reduce((s,l)=>s+l.qty*l.unitCost,0),2), deducted:false, deductions:[], createdAt: Date.parse(w.createdAt) || Date.now(),
+      source:"web", webId:id, webStatus:status, contact:{ phone:str(w.phone,30), email:str(w.email,120), lang: w.lang==="es"?"es":"en" },
+      fulfillment:{ method: w.method==="delivery"?"delivery":"pickup", spot:str(w.spot,80), address:str(w.address,200), zip:str(w.zip,10), time: /^\d{2}:\d{2}$/.test(w.time) ? w.time : "" } });
+    seen.add(id); added++;
+  }
+  await saveShop({ lastSync:Date.now() });
+  return `${added} new order${added===1?"":"s"} added${updated?`, ${updated} status update${updated>1?"s":""}`:""}${cancelled?`, ${cancelled} cancelled skipped`:""}.`;
+}
+async function syncWeb(){
+  const sh = shop();
+  if (!safeUrl(sh.scriptUrl) || !sh.adminKey){ S.ui.shopTab = "details"; location.hash = "shop"; render(); toast("Add your Apps Script address and admin key first."); return; }
+  if (!SCOUT.mcp){ toast("Syncing uses Claude's browser, which needs the Claude desktop app. Use Paste orders instead."); return; }
+  S.ui.syncing = true; render();
+  try{
+    await browserOpen(sh.scriptUrl + (sh.scriptUrl.includes("?")?"&":"?") + "action=orders&key=" + encodeURIComponent(sh.adminKey));
+    const tab = SCOUT.tabId ? { tabId:SCOUT.tabId } : {};
+    try{ await SCOUT.mcp.callTool(BROWSER,"computer",{ action:"wait", duration:2, ...tab }); }catch(_){}
+    const pr = await SCOUT.mcp.callTool(BROWSER,"get_page_text",{ max_chars:400000, ...tab });
+    toast(await importWebOrders(parseWebOrders(textOf(pr) || String(pr.payload||""))));
+  }catch(e){ if (e && e.code==="server_not_connected"){ S.ui.shopTab = "web"; if (route()!=="shop") location.hash = "shop"; toast(mcpMsg(e) + " Or use Paste orders below."); } else toast(e instanceof Error ? e.message : mcpMsg(e)); }
+  S.ui.syncing = false; render();
+}
+function pasteWebForm(){
+  const sh = shop(); const link = safeUrl(sh.scriptUrl) && sh.adminKey ? sh.scriptUrl + "?action=orders&key=" + encodeURIComponent(sh.adminKey) : "";
+  openModal({ title:"Paste web orders",
+    body:`<p class="muted">Open your orders link in any browser, select everything on the page (Ctrl+A), copy it, and paste it here.</p>
+      ${link?`<label class="f"><span>Your orders link (keep it private: it shows customer details)</span><input class="mono" readonly value="${esc(link)}" id="w_link"></label>`:`<div class="warnbox">Add your Apps Script address and admin key under Shop details to get your orders link.</div>`}
+      <label class="f"><span>Pasted page</span><textarea id="w_txt" name="txt" class="mono" style="min-height:160px;font-size:.78rem" placeholder='{"ok":true,"orders":[…]}'></textarea></label>`,
+    submit:"Import",
+    onSubmit: async fd => { let list; try{ list = parseWebOrders(val(fd,"txt")); }catch(e){ modalErr(e.message); return false; } toast(await importWebOrders(list)); } });
+}
+
+/* ---------- events ---------- */
+const ACT = {
+  period: t => { S.ui.period = t.dataset.v; render(); },
+  dishCat: t => { S.ui.dishCat = t.dataset.v; render(); },
+  newDish: () => dishForm(), editDish: t => dishForm(dishById(t.dataset.id)),
+  openDish: t => { S.ui.openDish = t.dataset.id; S.ui.scale = 1; render(); window.scrollTo(0,0); },
+  closeDish: () => { S.ui.openDish = null; render(); },
+  scale: t => { S.ui.scale = Number(t.dataset.v); render(); },
+  sellDish: t => orderForm(null, t.dataset.id),
+  addLine: () => $("#lines").insertAdjacentHTML("beforeend", lineRow()),
+  addOLine: () => { $("#olines").insertAdjacentHTML("beforeend", orderForm._row()); orderForm._upd && orderForm._upd(); },
+  rmLine: t => { const r = t.closest("[data-line],[data-oline]"); const box = r.parentElement; r.remove(); if (box.id==="olines" && orderForm._upd) orderForm._upd(); },
+  parseRecipe: () => parseRecipe(),
+  delDish: async t => { if (!armed(t)) return; const id = $("#modalBody").dataset.id; try{ await del("dishes", id); S.ui.openDish=null; closeModal(); toast("Dish deleted"); }catch(e){ modalErr(errText(e)); } },
+  newIng: () => ingForm(), editIng: t => ingForm(ingById(t.dataset.id)),
+  restock: t => { const i = ingById(t.dataset.id); if (i) restockForm(i); },
+  delIng: async t => { const id = $("#modalBody").dataset.id; const n = S.dishes.filter(d=>(d.lines||[]).some(l=>l.ing===id)).length; if (n && !t.dataset.warned){ t.dataset.warned="1"; modalErr(`Used in ${n} dish${n>1?"es":""}. Deleting removes its cost from them.`); } if (!armed(t)) return; try{ await del("ingredients", id); closeModal(); toast("Removed from pantry"); }catch(e){ modalErr(errText(e)); } },
+  scoutFor: t => { S.ui.scoutQ = t.dataset.name; S.ui.scoutTab="search"; location.hash = "prices"; render(); },
+  newOrder: () => orderForm(), editOrder: t => orderForm(S.orders.find(o=>o.id===t.dataset.id)),
+  togglePaid: async t => { const o = S.orders.find(x=>x.id===t.dataset.id); if(!o) return; try{ await patch("orders", o.id, { paid: !o.paid }); }catch(e){ toast(errText(e)); } },
+  delOrder: async t => { if (!armed(t)) return; const id = $("#modalBody").dataset.id; const o = S.orders.find(x=>x.id===id);
+    try{ if (o && o.deducted) for (const d of o.deductions||[]){ const ing = ingById(d.ing); if (ing) await patch("ingredients", ing.id, { onHand:(Number(ing.onHand)||0)+d.qty, updatedAt:Date.now() }); }
+      await del("orders", id); closeModal(); toast(o && o.deducted ? "Order deleted; ingredients returned to the pantry" : "Order deleted"); }catch(e){ modalErr(errText(e)); } },
+  newExp: () => expForm(), editExp: t => expForm(S.expenses.find(e=>e.id===t.dataset.id)),
+  delExp: async t => { if (!armed(t)) return; try{ await del("expenses", $("#modalBody").dataset.id); closeModal(); toast("Expense deleted"); }catch(e){ modalErr(errText(e)); } },
+  scoutTab: t => { S.ui.scoutTab = t.dataset.v; render(); },
+  scoutGo: () => scoutGo(),
+  scoutStop: () => { S.ui.scoutRun && S.ui.scoutRun.ctl.abort(); },
+  viewSearch: t => { const s = S.searches.find(x=>x.id===t.dataset.id); if(!s) return; S.ui.scoutRun = null; S.ui.scoutView = s; S.ui.scoutQ = s.q; S.ui.scoutTab="search"; render(); },
+  delSearch: async t => { if (!t.dataset.armed){ t.dataset.armed="1"; t.textContent="Confirm"; return; } try{ await del("searches", t.dataset.id); }catch(e){ toast(errText(e)); } },
+  usePrice: t => { const run = S.ui.scoutRun || S.ui.scoutView; const r = run && run.results[+t.dataset.r]; const it = r && r.items[+t.dataset.i]; if (it) usePriceForm({ ...it, store:r.store }); },
+  openInBrowser: async t => { const url = safeUrl(t.dataset.url); if (!url) return; if (!SCOUT.mcp){ toast("Claude's browser is only reachable in the Claude desktop app."); return; }
+    try{ await browserOpen(url); toast("Opened in Claude's browser. Press Ctrl+Shift+B (Cmd+Shift+B on Mac) if the pane is hidden."); }catch(e){ toast(mcpMsg(e)); } },
+  newStore: () => storeForm(), editStore: t => storeForm(S.stores.find(s=>s.id===t.dataset.id)),
+  delStore: async t => { if (!armed(t)) return; try{ await del("stores", $("#modalBody").dataset.id); closeModal(); toast("Store removed"); }catch(e){ modalErr(errText(e)); } },
+  buildTpl: () => { const ex = $("#s_ex").value.trim(), w = $("#s_w").value.trim(); const msg=$("#s_msg");
+    if (!safeUrl(ex) || !w){ msg.textContent = "Paste an https:// address and the word you searched."; return; }
+    const variants = [w, encodeURIComponent(w), w.replace(/ /g,"+"), encodeURIComponent(w).replace(/%20/g,"+")];
+    let out = null; for (const v of variants){ const i = ex.toLowerCase().indexOf(v.toLowerCase()); if (i>=0){ out = ex.slice(0,i) + "{q}" + ex.slice(i+v.length); break; } }
+    if (!out){ msg.textContent = `“${w}” isn't in that address. Some stores don't put the search in the address; those can't be scouted automatically.`; return; }
+    $("#s_t").value = out; msg.textContent = "Done. Check it below, then save."; if (!$("#s_h").value) try{ $("#s_h").value = new URL(ex).origin + "/"; }catch(_){} },
+  closeModal: () => closeModal(),
+  reviewAlg: () => allergenReview(),
+  shopTab: t => { S.ui.shopTab = t.dataset.v; if (route()!=="shop") location.hash = "shop"; render(); },
+  goSpanish: () => { closeModal(); S.ui.shopTab = "spanish"; location.hash = "shop"; render(); },
+  editListing: t => { const d = dishById(t.dataset.id); if (d) listingForm(d); },
+  toggleMenu: async t => { const d = dishById(t.dataset.id); if (!d) return; const l = d.listing;
+    if (!l || !(l.sizes||[]).some(s=>Number(s.price)>0)){ listingForm(d); return; }
+    try{ await patch("dishes", d.id, { listing:{ ...l, onMenu:!l.onMenu } }); toast(l.onMenu ? `${d.name} hidden from the order page` : `${d.name} is on the menu. Export the menu file to publish it.`); }catch(e){ toast(errText(e)); } },
+  addSize: () => { $("#sizes").insertAdjacentHTML("beforeend", sizeRow({ scale:0.5 })); listingForm._upd && listingForm._upd(); },
+  rmSize: t => { t.closest("[data-size]").remove(); },
+  addWin: () => $("#wins").insertAdjacentHTML("beforeend", winRow()),
+  rmWin: t => t.closest("[data-win]").remove(),
+  newSpot: () => spotForm(), editSpot: t => spotForm(shop().pickup.spots.find(s=>s.id===t.dataset.id)),
+  delSpot: async t => { if (!armed(t)) return; const id = $("#modalBody").dataset.id, sh = shop(); try{ await saveShop({ pickup:{ ...sh.pickup, spots: sh.pickup.spots.filter(s=>s.id!==id) } }); closeModal(); toast("Pickup spot removed"); }catch(e){ modalErr(errText(e)); } },
+  editDelivery: () => deliveryForm(), editTiming: () => timingForm(), editShop: () => shopForm(),
+  exportShop: () => exportForm(), syncWeb: () => syncWeb(), pasteWeb: () => pasteWebForm(),
+  translateEs: () => translateEs(), saveEs: () => saveEs(),
+  install: async () => { const d = await use("desktop"); try{ const r = await d.install.request(); if (r==="installed") $("#installBtn").hidden = true; }catch(_){ toast("Install it from the artifact's menu in the Claude desktop app."); } },
+};
+document.addEventListener("click", e => { const t = e.target.closest("[data-act]"); if (!t) return; if (t.tagName==="A") e.preventDefault(); const f = ACT[t.dataset.act]; if (f) f(t, e); });
+document.addEventListener("input", e => { if (e.target.dataset && e.target.dataset.es!=null){ const k = shopStrings()[Number(e.target.dataset.es)]; if (k!=null){ const had = Object.keys(S.ui.esDraft).length; S.ui.esDraft[k] = e.target.value; if (!had){ const b = document.querySelector('[data-act="saveEs"]'); if (b) b.disabled = false; } } return; } const m = e.target.dataset && e.target.dataset.model; if (m){ S.ui[m] = e.target.value; if (m!=="scoutQ") render(); } });
+document.addEventListener("keydown", e => { if (e.key==="Enter" && e.target.id==="scoutQ"){ e.preventDefault(); scoutGo(); } });
+window.addEventListener("hashchange", () => { S.ui.openDish = route()==="dishes" ? S.ui.openDish : null; render(); window.scrollTo(0,0); });
+
+/* ---------- app icon + install ---------- */
+function drawIcon(){
+  const c = document.createElement("canvas"); c.width = c.height = 256; const x = c.getContext("2d");
+  x.fillStyle = "#AE2449"; x.beginPath(); x.roundRect ? x.roundRect(0,0,256,256,58) : x.rect(0,0,256,256); x.fill();
+  // cake slice, side view
+  x.fillStyle = "#FFFFFF"; x.beginPath(); x.moveTo(44,190); x.lineTo(212,190); x.lineTo(212,96); x.closePath(); x.fill();
+  x.fillStyle = "#F6E1E8"; x.beginPath(); x.moveTo(98,159); x.lineTo(212,159); x.lineTo(212,145); x.lineTo(124,145); x.closePath(); x.fill();
+  x.beginPath(); x.moveTo(152,128); x.lineTo(212,128); x.lineTo(212,114); x.lineTo(178,114); x.closePath(); x.fill();
+  x.fillStyle = "#1B1E27"; x.fillRect(44,190,168,10);
+  x.fillStyle = "#FFFFFF"; x.beginPath(); x.arc(196,70,16,0,Math.PI*2); x.fill();
+  return c.toDataURL("image/png");
+}
+(async () => {
+  const d = await use("desktop");
+  if (d && d.app && d.app.dock){ d.app.dock.setIcon(drawIcon()).catch(()=>{}); }
+  try { const st = d && d.install ? await d.install.state() : "unavailable"; $("#installBtn").hidden = st!=="available"; } catch(_){}
+})();
+(async () => {
+  SCOUT.mcp = await use("mcp"); SCOUT.sample = await use("sample");
+  if (SCOUT.mcp){ try{ const l = await SCOUT.mcp.listTools(); SCOUT.hostListed = (l.servers||[]).some(s=>s.server===BROWSER); }catch(_){ SCOUT.hostListed = false; } }
+  if (route()==="prices") render();
+})();
+
+const VIEWS = { dashboard:vDashboard, dishes:vDishes, pantry:vPantry, orders:vOrders, expenses:vExpenses, prices:vPrices, shop:vShop };
+render(); boot();
+</script>
