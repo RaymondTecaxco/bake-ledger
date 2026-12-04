@@ -1026,7 +1026,7 @@ const DEFAULT_ES = {
   "Our kitchen handles common allergens. Each dish lists what it contains, but we can't guarantee any item is free of traces of others. If you have a severe allergy, contact us before ordering.":
   "Nuestra cocina maneja alérgenos comunes. Cada producto indica lo que contiene, pero no podemos garantizar que esté libre de trazas de otros. Si tienes una alergia grave, contáctanos antes de hacer tu pedido."
 };
-const SHOP_DEFAULT = { bizName:"", tagline:"", email:"", phone:"", timezone:"America/New_York", leadHours:48, horizonDays:21, closedDates:"",
+const SHOP_DEFAULT = { paused:false, pausedMessage:"", bizName:"", tagline:"", email:"", phone:"", timezone:"America/New_York", leadHours:48, horizonDays:21, closedDates:"",
   payment:"", disclaimer:Object.keys(DEFAULT_ES)[0], scriptUrl:"", adminKey:"", siteUrl:"",
   pickup:{ slotMinutes:30, slotCap:3, spots:[] },
   delivery:{ enabled:false, zips:"", fee:5, minimum:40, slotMinutes:60, slotCap:2, note:"", windows:[] } };
@@ -1063,7 +1063,7 @@ function nextTimes(windows, slot){ const sh = shop(); const sl = openSlotsFor(wi
 function shopStrings(){
   const sh = shop(), out = [];
   const add = s => { s = String(s||"").trim(); if (s && !out.includes(s)) out.push(s); };
-  add(sh.tagline); add(sh.payment); add(sh.disclaimer); if (sh.delivery.enabled) add(sh.delivery.note);
+  add(sh.tagline); if (sh.paused) add(sh.pausedMessage); add(sh.payment); add(sh.disclaimer); if (sh.delivery.enabled) add(sh.delivery.note);
   for (const sp of sh.pickup.spots) add(sp.note);
   for (const d of menuDishes()){ add(d.name); add(d.category); add(d.listing.desc); add(d.listing.mayContain); for (const s of d.listing.sizes||[]) add(s.label); }
   return out;
@@ -1084,11 +1084,12 @@ function buildStorefront(){
   const delOn = !!(sh.delivery.enabled && zips.length && (sh.delivery.windows||[]).length);
   if (sh.delivery.enabled && !delOn) warn.push("Delivery is switched on but needs at least one ZIP code and one time window, so it's left off.");
   if (!menu.length) warn.push("No dishes are on the menu yet. Open a dish's listing and tick “Show on the order page”.");
-  if (!spots.length && !delOn) warn.push("Add a pickup spot with times, or set up delivery, so customers can choose when to get their order.");
+  if (sh.paused) warn.push("Orders are paused. The page shows your message, and nobody can place an order until you resume and export again.");
+  else if (!spots.length && !delOn) warn.push("Add a pickup spot with times, or set up delivery, so customers can choose when to get their order.");
   if (!sh.bizName) warn.push("Add your bakery's name under Shop details.");
   if (!sh.email) warn.push("Add your email under Shop details. Receipts are sent from your Gmail, and replies come to this address.");
   if (!safeUrl(sh.scriptUrl)) warn.push("No Apps Script address yet, so the page runs as a preview and won't send orders.");
-  const json = { version:1, generatedAt:new Date().toISOString(),
+  const json = { version:1, generatedAt:new Date().toISOString(), paused:!!sh.paused, pausedMessage:tr(sh.pausedMessage),
     business:{ name: sh.bizName || "Bakery", tagline:tr(sh.tagline), email:sh.email, phone:sh.phone },
     timezone:sh.timezone, leadHours:Number(sh.leadHours)||0, horizonDays:Number(sh.horizonDays)||14, closedDates:closedList(sh.closedDates),
     scriptUrl:safeUrl(sh.scriptUrl), payment:tr(sh.payment), disclaimer:tr(sh.disclaimer),
@@ -1102,8 +1103,8 @@ function buildStorefront(){
 function vShop(){
   const sh = shop(), tab = S.ui.shopTab;
   const unchecked = S.ingredients.filter(i=>!i.allergensSet).length, onMenu = menuDishes().length;
-  const head = `<div class="head"><div><h1>Storefront</h1><p>Your customer order page: what's on the menu, where and when people can get it, and the orders that come in from it.</p></div>
-    <div class="row"><button class="btn" data-act="syncWeb" ${S.ui.syncing?"disabled":""}>${S.ui.syncing?`<span class="spin"></span> Syncing…`:"Sync web orders"}</button><button class="btn primary" data-act="exportShop">Export menu file</button></div></div>`;
+  const head = `<div class="head"><div><h1>Storefront ${sh.paused?`<span class="chip warn" style="vertical-align:middle">Orders paused</span>`:""}</h1><p>Your customer order page: what's on the menu, where and when people can get it, and the orders that come in from it.</p></div>
+    <div class="row"><button class="btn" data-act="pauseShop">${sh.paused?"Resume orders":"Pause orders"}</button><button class="btn" data-act="syncWeb" ${S.ui.syncing?"disabled":""}>${S.ui.syncing?`<span class="spin"></span> Syncing…`:"Sync web orders"}</button><button class="btn primary" data-act="exportShop">Export menu file</button></div></div>`;
   const steps = [
     [S.ingredients.length>0 && !unchecked, "Check allergens", S.ingredients.length ? (unchecked?`${unchecked} pantry item${unchecked>1?"s":""} not checked`:"All pantry items checked") : "Add pantry items first", `data-act="reviewAlg"`],
     [onMenu>0, "Put dishes on the menu", `${onMenu} of ${S.dishes.length} dishes listed`, `data-act="shopTab" data-v="menu"`],
@@ -1158,7 +1159,7 @@ function vShopSpanish(){
 function vShopDetails(sh){
   const row = (k, v) => `<div class="li" style="align-items:flex-start"><span class="muted" style="flex:none;width:170px">${k}</span><span style="text-align:right;white-space:pre-wrap;min-width:0;overflow-wrap:anywhere">${v}</span></div>`;
   return `<section class="grid2"><div class="panel"><div class="panel-h"><h2>Shop details</h2><button class="btn sm primary" data-act="editShop">Edit</button></div><div class="list">
-    ${row("Bakery name", esc(sh.bizName)||`<span class="chip warn">missing</span>`)}${row("Tagline", esc(sh.tagline)||"—")}${row("Email for receipts", esc(sh.email)||`<span class="chip warn">missing</span>`)}
+    ${row("Orders", sh.paused?`<span class="chip warn">Paused</span>${sh.pausedMessage?" "+esc(sh.pausedMessage):""}`:`<span class="chip good">Open</span>`)}${row("Bakery name", esc(sh.bizName)||`<span class="chip warn">missing</span>`)}${row("Tagline", esc(sh.tagline)||"—")}${row("Email for receipts", esc(sh.email)||`<span class="chip warn">missing</span>`)}
     ${row("Phone", esc(sh.phone)||"—")}${row("How to pay", esc(sh.payment)||`<span class="chip warn">missing</span>`)}${row("Allergy note", esc(sh.disclaimer)||"—")}${row("Time zone", esc((TZS.find(t=>t[0]===sh.timezone)||[0,sh.timezone])[1]))}</div></div>
     <div class="panel"><div class="panel-h"><h2>Order site connection</h2><button class="btn sm" data-act="editShop">Edit</button></div><div class="list">
     ${row("Order page address", sh.siteUrl?`<span class="mono">${esc(sh.siteUrl)}</span>`:"—")}${row("Apps Script address", sh.scriptUrl?`<span class="mono">${esc(sh.scriptUrl.slice(0,48))}…</span>`:`<span class="chip warn">not connected</span>`)}
@@ -1219,7 +1220,8 @@ const winsBlock = (ws, hint) => `<div><div class="label" style="margin-bottom:8p
 function spotForm(sp){
   const sh = shop(); sp = sp || {};
   openModal({ title: sp.id ? `Edit ${sp.name}` : "Add pickup spot",
-    body:`<div class="fg"><label class="f"><span>Name customers see</span><input id="p_n" name="name" value="${esc(sp.name||"")}" placeholder="Bushwick (my building)"></label><label class="f"><span>Address</span><input id="p_a" name="address" value="${esc(sp.address||"")}" placeholder="123 Knickerbocker Ave, Brooklyn"></label></div>
+    body:`<div class="fg"><label class="f"><span>Name customers see</span><input id="p_n" name="name" value="${esc(sp.name||"")}" placeholder="Bushwick pickup"></label><label class="f"><span>Area or cross streets (public)</span><input id="p_a" name="address" value="${esc(sp.address||"")}" placeholder="Near Myrtle Ave & Wyckoff Ave"></label></div>
+      <div class="warnbox">Everything in this form goes on the public order page and into your public GitHub repository. For a home pickup, give the area or nearest cross streets here, never your street number or apartment, and send the exact address privately after someone orders.</div>
       <label class="f"><span>Note for customers (optional)</span><input id="p_no" name="note" value="${esc(sp.note||"")}" placeholder="Text me when you're outside and I'll bring it down."></label>
       ${winsBlock(sp.windows, `Split into ${Number(sh.pickup.slotMinutes)}-minute slots. Change slot length under Ordering window.`)}`,
     left: sp.id ? delBtn("delSpot") : "",
@@ -1254,6 +1256,17 @@ function timingForm(){
     onSubmit: async fd => { await saveShop({ leadHours:Math.max(0,Math.floor(num(fd,"leadHours"))), horizonDays:Math.min(90,Math.max(1,Math.floor(num(fd,"horizonDays"))||14)), closedDates:closedList(val(fd,"closedDates")).join(", "),
       pickup:{ ...sh.pickup, slotMinutes:Math.max(10,Math.floor(num(fd,"slotMinutes"))||30), slotCap:Math.max(0,Math.floor(num(fd,"slotCap"))) } }); toast("Saved"); } });
 }
+function pauseForm(){
+  const sh = shop();
+  openModal({ title: sh.paused ? "Orders are paused" : "Pause orders",
+    body:`<p class="muted">While paused, customers still see your menu, but the Add buttons are greyed out, checkout is closed, and the order script refuses any order that gets through. Nothing changes on the live page until you export the menu file and push it.</p>
+      <label class="check"><input type="checkbox" id="z_on" name="paused" ${sh.paused?"checked":""}> Pause orders</label>
+      <label class="f"><span>Message for customers (optional)</span><input id="z_m" name="pausedMessage" value="${esc(sh.pausedMessage)}" placeholder="Back January 6. Thanks for your patience!"></label>`,
+    submit:"Save",
+    onSubmit: async fd => { const paused = !!fd.get("paused");
+      await saveShop({ paused, pausedMessage:val(fd,"pausedMessage") });
+      toast(paused ? "Orders paused here. Export the menu file and push it to pause the live page." : "Orders resumed here. Export the menu file and push it to reopen the live page."); } });
+}
 function shopForm(){
   const sh = shop();
   openModal({ title:"Shop details",
@@ -1279,7 +1292,7 @@ function exportForm(){
   const nSizes = json.menu.reduce((s,d)=>s+d.sizes.length,0);
   openModal({ title:"Export the menu file",
     body:`<p class="muted">storefront.json holds your menu, prices, allergens, pickup spots and hours. Replace the one next to index.html on your order site, and the page and the Google Sheet use it within a few minutes.</p>
-      <div class="okbox">${json.menu.length} dish${json.menu.length===1?"":"es"} in ${nSizes} size${nSizes===1?"":"s"} · ${json.pickup.spots.length} pickup spot${json.pickup.spots.length===1?"":"s"} · delivery ${json.delivery.enabled?"on":"off"}</div>
+      <div class="${json.paused?"warnbox":"okbox"}">${json.paused?"Orders paused · ":""}${json.menu.length} dish${json.menu.length===1?"":"es"} in ${nSizes} size${nSizes===1?"":"s"} · ${json.pickup.spots.length} pickup spot${json.pickup.spots.length===1?"":"s"} · delivery ${json.delivery.enabled?"on":"off"}</div>
       ${missing.length?`<div class="warnbox">${missing.length} piece${missing.length>1?"s":""} of customer text ${missing.length>1?"have":"has"} no Spanish yet, so Spanish readers see English there. <button type="button" class="btn sm" data-act="goSpanish">Translate</button></div>`:""}
       ${warn.map(w=>`<div class="warnbox">${esc(w)}</div>`).join("")}
       <label class="f"><span>File contents (if the download doesn't work, copy this into a file named storefront.json)</span><textarea id="sfJson" class="mono" readonly style="min-height:160px;font-size:.76rem">${esc(txt)}</textarea></label>`,
@@ -1423,6 +1436,7 @@ const ACT = {
   rmWin: t => t.closest("[data-win]").remove(),
   newSpot: () => spotForm(), editSpot: t => spotForm(shop().pickup.spots.find(s=>s.id===t.dataset.id)),
   delSpot: async t => { if (!armed(t)) return; const id = $("#modalBody").dataset.id, sh = shop(); try{ await saveShop({ pickup:{ ...sh.pickup, spots: sh.pickup.spots.filter(s=>s.id!==id) } }); closeModal(); toast("Pickup spot removed"); }catch(e){ modalErr(errText(e)); } },
+  pauseShop: () => pauseForm(),
   editDelivery: () => deliveryForm(), editTiming: () => timingForm(), editShop: () => shopForm(),
   exportShop: () => exportForm(), syncWeb: () => syncWeb(), pasteWeb: () => pasteWebForm(),
   translateEs: () => translateEs(), saveEs: () => saveEs(),
